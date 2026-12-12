@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html { background: #F9F8F6; }
+body {
+  @apply bg-paper text-ink font-sans antialiased;
+  font-feature-settings: "ss01", "cv11";
+}
+::selection { background: #C59B27; color: #0F2342; }
+:focus-visible { outline: 2px solid #0F2342; outline-offset: 2px; border-radius: 4px; }
+
+.hair { border: 1px solid #E5E2DC; }
+.eyebrow { @apply font-mono text-[11px] uppercase tracking-[0.14em] text-slate2; }
+.display { @apply font-display tracking-[-0.015em]; }
+.btn-navy { @apply inline-flex items-center gap-2 rounded-full bg-navy px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#16315c]; }
+.btn-ghost { @apply inline-flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-ink; }
+.chip { @apply inline-flex items-center rounded-full border border-line bg-white px-3 py-1.5 text-[13px] text-slate2 transition-colors hover:border-ink hover:text-ink; }
+.chip[aria-pressed="true"] { @apply border-navy bg-navy text-white; }
+
+/* blueprint grid backdrop for the planner */
+.blueprint {
+  background-image:
+    linear-gradient(#E5E2DC 1px, transparent 1px),
+    linear-gradient(90deg, #E5E2DC 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+}
+
+.print-only { display: none; }
+@media print {
+  @page { margin: 0.6in; }
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+  .print-overlay { position: static !important; background: none !important; overflow: visible !important; padding: 0 !important; }
+  .print-sheet { box-shadow: none !important; border: none !important; max-height: none !important; overflow: visible !important; }
+  .print-break { break-before: page; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

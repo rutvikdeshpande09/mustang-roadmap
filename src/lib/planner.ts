@@ -1,0 +1,283 @@
+import {
+  AG_AREAS, AGArea, COURSES, Course, Dept, GRAD_REQS, Grade, PATHWAYS, PATHWAY_ORDER,
+  PathwayId, QUIZ, SCHEDULE_RULES, CLUBS, Club,
+} from "@/data/mhhsData";
+
+export type PlanKind = "balanced" | "rigor";
+export type SlotCat =
+  | "english" | "math" | "science" | "history" | "bundle" | "pe" | "health"
+  | "language" | "pathway" | "open";
+
+export interface Profile {
+  subjects: string[]; careers: string[]; math: string; workload: string;
+  language: string; creative: string; vibe: string[];
+}
+export const EMPTY_PROFILE: Profile = {
+  subjects: [], careers: [], math: "m1", workload: "steady", language: "spanish", creative: "art", vibe: [],
+};
+
+export interface Slot {
+  id: string;            // stable within a plan: `${grade}-${cat}-${n}`
+  grade: Grade;
+  cat: SlotCat;
+  label: string;
+  courseId: string;
+  seventh?: boolean;
+}
+export interface Plan { kind: PlanKind; pathway: PathwayId; slots: Slot[] }
+
+/* ─────────── Pathway scoring ─────────── */
+
+export function scorePathways(p: Profile): { id: PathwayId; score: number }[] {
+  const score: Record<string, number> = {};
+  for (const id of PATHWAY_ORDER) score[id] = 0;
+  for (const step of QUIZ) {
+    if (step.id !== "subjects" && step.id !== "careers") continue;
+    const picked = p[step.id];
+    for (const o of step.options) if (picked.includes(o.id)) {
+      for (const [k, v] of Object.entries(o.weights ?? {})) score[k] += v as number;
+    }
+  }
+  return PATHWAY_ORDER.map((id) => ({ id, score: score[id] }))
+    .sort((a, b) => b.score - a.score || PATHWAY_ORDER.indexOf(a.id) - PATHWAY_ORDER.indexOf(b.id));
+}
+export function topPathways(p: Profile): PathwayId[] {
+  const s = scorePathways(p);
+  if (s[0].score === 0) return ["humanities", "business", "cs"];
+  return s.slice(0, 3).map((x) => x.id);
+}
+
+/* ─────────── Plan generation ─────────── */
+
+type Spec = { cat: SlotCat; label: string; seventh?: boolean };
+const T6: Record<Grade, Spec[]> = {
+  9: [{ cat: "english", label: "English" }, { cat: "math", label: "Math" }, { cat: "science", label: "Science" }, { cat: "bundle", label: "History + Health" }, { cat: "pe", label: "PE" }, { cat: "pathway", label: "Pathway" }],
+  10: [{ cat: "english", label: "English" }, { cat: "math", label: "Math" }, { cat: "science", label: "Science" }, { cat: "history", label: "History" }, { cat: "pe", label: "PE" }, { cat: "pathway", label: "Pathway" }],
+  11: [{ cat: "english", label: "English" }, { cat: "math", label: "Math" }, { cat: "science", label: "Science" }, { cat: "history", label: "History" }, { cat: "pathway", label: "Pathway" }, { cat: "language", label: "World Language" }],
+  12: [{ cat: "english", label: "English" }, { cat: "history", label: "History" }, { cat: "pathway", label: "Pathway" }, { cat: "language", label: "World Language" }, { cat: "health", label: "Living Skills" }, { cat: "open", label: "Open Elective" }],
+};
+const T7: Record<Grade, Spec[]> = {
+  9: T6[9],
+  10: [{ cat: "english", label: "English" }, { cat: "math", label: "Math" }, { cat: "science", label: "Science" }, { cat: "history", label: "History" }, { cat: "pe", label: "PE" }, { cat: "pathway", label: "Pathway" }, { cat: "language", label: "World Language", seventh: true }],
+  11: [{ cat: "english", label: "English" }, { cat: "math", label: "Math" }, { cat: "science", label: "Science" }, { cat: "history", label: "History" }, { cat: "pathway", label: "Pathway" }, { cat: "language", label: "World Language" }, { cat: "open", label: "Open Elective", seventh: true }],
+  12: [{ cat: "english", label: "English" }, { cat: "math", label: "Math" }, { cat: "science", label: "Science" }, { cat: "history", label: "History" }, { cat: "pathway", label: "Pathway" }, { cat: "language", label: "World Language" }, { cat: "health", label: "Living Skills", seventh: true }],
+};
+
+/** [base, weighted-upgrade|null] per grade 9..12 (index 0..3) */
+type Pair = [string, string | null];
+function mathSeq(placement: string, kind: PlanKind): (Pair | null)[] {
+  const bal: Record<string, (Pair | null)[]> = {
+    m1: [["math1", null], ["math2", null], ["math3", null], null],
+    m2: [["math2", null], ["math3", null], ["precalc", null], null],
+    m3: [["math3", null], ["precalc", null], ["stats", null], null],
+  };
+  const rig: Record<string, Pair[]> = {
+    m1: [["math1", null], ["math2", "math2h"], ["math3", "math3h"], ["precalc", "precalch"]],
+    m2: [["math2", "math2h"], ["math3", "math3h"], ["precalc", "precalch"], ["stats", "apcalcab"]],
+    m3: [["math3", "math3h"], ["precalc", "precalch"], ["apcalcab", null], ["stats", "apstats"]],
+  };
+  return (kind === "balanced" ? bal : rig)[placement] ?? bal.m1;
+}
+
+function isWeighted(id: string) { return COURSES[id].weight !== "regular"; }
+
+export function buildPlan(kind: PlanKind, profile: Profile, pathwayId: PathwayId): Plan {
+  const pathway = PATHWAYS[pathwayId];
+  const rigor = kind === "rigor";
+  const seven = rigor && profile.workload !== "light";
+  const template = seven ? T7 : T6;
+  const math = mathSeq(profile.math, kind);
+  const lang = profile.language;
+  const variant = ["band", "choir", "orch", "theater", "dance"].includes(profile.creative) ? profile.creative : "theater";
+
+  // science: sequential picks for the 3rd/4th year
+  const sciPrefs = pathway.lean === "stem"
+    ? pathwayId === "biomed" ? ["anatomy", "physics", "envsci"] : ["physics", "envsci", "anatomy"]
+    : ["envsci", "physics", "anatomy"];
+  const sci3 = sciPrefs[0], sci4 = sciPrefs[1];
+
+  // language years: with 7 periods start in 10th, otherwise 11th
+  const langYear = (g: Grade) => (seven ? g - 9 : g - 10);
+
+  // the 'open' slot: VAPA if the pathway doesn't already cover it
+  const vapaCourse = ["band", "choir", "orch", "theater", "dance"].includes(profile.creative) ? `${profile.creative}1` : "art1";
+  const covered = pathway.vapa;
+  const usedMathMax = Math.max(...math.filter(Boolean).map((m) => COURSES[m![0]].mathLevel ?? 0));
+
+  const slots: Slot[] = [];
+  const upgradeCandidates: Record<number, { slot: Slot; up: string }[]> = { 9: [], 10: [], 11: [], 12: [] };
+  const counters: Record<string, number> = {};
+
+  for (const g of [9, 10, 11, 12] as Grade[]) {
+    for (const spec of template[g]) {
+      const n = (counters[`${g}-${spec.cat}`] = (counters[`${g}-${spec.cat}`] ?? 0) + 1);
+      let base = ""; let up: string | null = null;
+      switch (spec.cat) {
+        case "english": base = `eng${g}`; up = COURSES[base].upgrade ?? null; break;
+        case "math": { const pr = math[g - 9]; if (pr) { base = pr[0]; up = pr[1]; } break; }
+        case "science":
+          if (g === 9) base = "bio"; else if (g === 10) base = "chem"; else if (g === 11) base = sci3; else base = sci4;
+          up = COURSES[base].upgrade ?? null; break;
+        case "bundle": base = "ethhealth"; break;
+        case "history": base = g === 10 ? "wh" : g === 11 ? "ush" : "govecon"; up = COURSES[base].upgrade ?? null; break;
+        case "pe": base = g === 9 ? "pe1" : "pe2"; break;
+        case "health": base = "adulting"; break;
+        case "language": { const y = Math.max(1, Math.min(3, langYear(g))); base = `${lang}${y}`; up = COURSES[base].upgrade ?? null; break; }
+        case "pathway": {
+          const step = pathway.seq.find((s) => s.grade === g)!;
+          let opts = step.options;
+          if (pathwayId === "performing") opts = opts.filter((o) => o.startsWith(variant));
+          base = rigor ? opts.filter(isWeighted).slice(-1)[0] ?? opts[0] : opts[0];
+          break;
+        }
+        case "open": {
+          if (!covered) base = vapaCourse;
+          else if (usedMathMax < 4 && !seven) base = "stats";
+          else base = "psych";
+          up = COURSES[base].upgrade ?? null; break;
+        }
+      }
+      if (!base) { // math slot unused in this plan
+        base = "stats";
+      }
+      const slot: Slot = { id: `${g}-${spec.cat}-${n}`, grade: g, cat: spec.cat, label: spec.label, courseId: base, seventh: spec.seventh };
+      slots.push(slot);
+      if (rigor && up && !isWeighted(base)) upgradeCandidates[g].push({ slot, up });
+    }
+  }
+
+  // Rigor: apply upgrades by priority until the 2-per-year cap is reached
+  if (rigor) {
+    const order: SlotCat[] = pathway.lean === "humanities"
+      ? ["english", "history", "language", "math", "science", "open"]
+      : pathway.lean === "stem"
+        ? ["math", "science", "english", "history", "language", "open"]
+        : ["english", "math", "science", "history", "language", "open"];
+    for (const g of [9, 10, 11, 12] as Grade[]) {
+      let count = slots.filter((s) => s.grade === g && isWeighted(s.courseId)).length;
+      const cands = upgradeCandidates[g].sort((a, b) => order.indexOf(a.slot.cat) - order.indexOf(b.slot.cat));
+      for (const c of cands) {
+        if (count >= SCHEDULE_RULES.maxWeightedPerYear) break;
+        c.slot.courseId = c.up; count++;
+      }
+    }
+  }
+  return { kind, pathway: pathwayId, slots };
+}
+
+/* ─────────── Analysis ─────────── */
+
+export function gradeStats(plan: Plan, overrides: Record<string, string>, grade: Grade) {
+  const ss = plan.slots.filter((s) => s.grade === grade);
+  const courses = ss.map((s) => COURSES[overrides[`${plan.kind}:${s.id}`] ?? s.courseId]);
+  const credits = courses.reduce((a, c) => a + sumCredits(c), 0);
+  const weighted = courses.filter((c) => c.weight !== "regular").length;
+  return { credits, weighted, periods: ss.length, over: weighted > SCHEDULE_RULES.maxWeightedPerYear };
+}
+export const sumCredits = (c: Course) => Object.values(c.credits).reduce((a, b) => a + (b ?? 0), 0);
+
+export function resolved(plan: Plan, overrides: Record<string, string>): { slot: Slot; course: Course }[] {
+  return plan.slots.map((s) => ({ slot: s, course: COURSES[overrides[`${plan.kind}:${s.id}`] ?? s.courseId] }));
+}
+
+export function analyze(plan: Plan, overrides: Record<string, string>) {
+  const list = resolved(plan, overrides).map((x) => x.course);
+  const earned: Record<Dept, number> = { english: 0, math: 0, science: 0, history: 0, language: 0, vapa: 0, pe: 0, health: 0, elective: 0 };
+  for (const c of list) for (const [d, v] of Object.entries(c.credits)) earned[d as Dept] += v as number;
+  const need = (id: string) => GRAD_REQS.find((r) => r.id === id)!.credits;
+  const langVapa = Math.min(10, earned.language + earned.vapa);
+  const used =
+    Math.min(earned.english, need("english")) + Math.min(earned.math, need("math")) +
+    Math.min(earned.science, need("science")) + Math.min(earned.history, need("history")) +
+    langVapa + Math.min(earned.pe, need("pe")) + Math.min(earned.health, need("health"));
+  const total = list.reduce((a, c) => a + sumCredits(c), 0);
+  const electives = total - used;
+  const grad = [
+    { id: "english", label: "English", have: earned.english, need: need("english") },
+    { id: "math", label: "Math", have: earned.math, need: need("math") },
+    { id: "science", label: "Science", have: earned.science, need: need("science") },
+    { id: "history", label: "History", have: earned.history, need: need("history") },
+    { id: "language", label: "Language / VAPA", have: earned.language + earned.vapa, need: 10 },
+    { id: "pe", label: "PE", have: earned.pe, need: need("pe") },
+    { id: "health", label: "Health / Living", have: earned.health, need: need("health") },
+    { id: "elective", label: "Electives", have: electives, need: need("elective") },
+  ].map((r) => ({ ...r, met: r.have >= r.need }));
+
+  const agEarned: Record<AGArea, number> = { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, g: 0 };
+  for (const c of list) for (const [a, v] of Object.entries(c.ag)) agEarned[a as AGArea] += v as number;
+  // UC counts surplus a–f courses toward the area g college-prep elective
+  for (const a of AG_AREAS) if (a.id !== "g") agEarned.g += Math.max(0, agEarned[a.id] - a.required * 10);
+  const ag = AG_AREAS.map((a) => {
+    const years = agEarned[a.id] / 10;
+    const status: "met" | "rec" | "gap" = years >= a.recommended ? "rec" : years >= a.required ? "met" : "gap";
+    return { ...a, years, status };
+  });
+  const gradOK = grad.every((g) => g.met) && total >= SCHEDULE_RULES.totalCredits;
+  const agOK = ag.every((a) => a.status !== "gap");
+  return { total, grad, ag, gradOK, agOK };
+}
+
+/* ─────────── Swap options & prerequisites ─────────── */
+
+const PLACEMENT_SATISFIES: Record<string, string[]> = { m1: [], m2: ["math1"], m3: ["math1", "math2"] };
+
+export function priorCourseIds(plan: Plan, overrides: Record<string, string>, grade: Grade, profile: Profile): Set<string> {
+  const s = new Set<string>(PLACEMENT_SATISFIES[profile.math] ?? []);
+  for (const { slot, course } of resolved(plan, overrides)) if (slot.grade < grade) s.add(course.id);
+  return s;
+}
+export function prereqMet(course: Course, prior: Set<string>) {
+  if (!course.prereq || course.prereq.length === 0) return true;
+  return course.prereq.some((p) => prior.has(p));
+}
+
+export function optionsFor(slot: Slot, plan: Plan, overrides: Record<string, string>, profile: Profile): Course[] {
+  const all = Object.values(COURSES);
+  const g = slot.grade;
+  const fits = (c: Course) => c.grades.includes(g);
+  const pathway = PATHWAYS[plan.pathway];
+  switch (slot.cat) {
+    case "english": return all.filter((c) => c.dept === "english" && fits(c));
+    case "math": return all.filter((c) => c.dept === "math" && fits(c));
+    case "science": return all.filter((c) => c.dept === "science" && fits(c));
+    case "history": return all.filter((c) => c.dept === "history" && fits(c) && c.id !== "ethhealth");
+    case "bundle": return [COURSES.ethhealth];
+    case "pe": return all.filter((c) => c.dept === "pe" && fits(c));
+    case "health": return [COURSES.adulting];
+    case "language": return all.filter((c) => c.dept === "language" && fits(c));
+    case "pathway": {
+      const step = pathway.seq.find((s) => s.grade === g)!;
+      return step.options.map((o) => COURSES[o]);
+    }
+    case "open":
+      return all.filter((c) => fits(c) && !c.pathway && ["elective", "vapa", "language", "math", "science"].includes(c.dept) && c.id !== "ethhealth")
+        .concat(all.filter((c) => c.pathway && c.pathway !== plan.pathway && c.tier === "Introductory" && fits(c) && c.pathway !== "humanities"));
+  }
+}
+
+/* ─────────── Club matching ─────────── */
+
+export function matchClubs(profile: Profile): (Club & { score: number })[] {
+  const tops = topPathways(profile);
+  return CLUBS.map((c) => {
+    let score = 0;
+    tops.forEach((p, i) => { if (c.pathways.includes(p)) score += 3 - i; });
+    for (const v of profile.vibe) if (c.tags.includes(v)) score += 1;
+    return { ...c, score };
+  }).sort((a, b) => b.score - a.score);
+}
+
+/* ─────────── Export helpers ─────────── */
+
+export function planAsText(plan: Plan, overrides: Record<string, string>, name: string): string {
+  const lines = [`${name || "Student"} — MHHS 4-Year Plan (${plan.kind === "balanced" ? "Balanced / A–G" : "Accelerated / High-Rigor"})`, `Pathway: ${PATHWAYS[plan.pathway].name}`, ""];
+  for (const g of [9, 10, 11, 12] as Grade[]) {
+    lines.push(`Grade ${g}`);
+    resolved(plan, overrides).filter((x) => x.slot.grade === g).forEach((x, i) => {
+      const w = x.course.weight === "ap" ? " (AP)" : x.course.weight === "honors" ? " (Honors)" : "";
+      lines.push(`  ${i + 1}. ${x.course.name}${w}`);
+    });
+    lines.push("");
+  }
+  return lines.join("\n");
+}
