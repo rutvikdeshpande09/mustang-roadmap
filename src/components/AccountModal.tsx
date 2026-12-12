@@ -25,7 +25,7 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error; onClose();
       } else {
-        const { data, error } = await sb.auth.signUp({ email, password, options: { data: { handle, class_year: year, age13: "true" } } });
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin, data: { handle, class_year: year, age13: "true" } } });
         if (error) throw error;
         if (data.session) onClose(); else setMsg("Almost done: check your email and click the confirmation link, then sign in.");
       }
