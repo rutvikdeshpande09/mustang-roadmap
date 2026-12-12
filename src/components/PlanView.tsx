@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { AlertTriangle, Check, Circle, Minus, Printer, RotateCcw, X } from "lucide-react";
-import { COURSES, Course, DEPT_LABEL, Grade, PATHWAYS, PATHWAY_ORDER, PathwayId, SCHEDULE_RULES } from "@/data/mhhsData";
+import { AG_AREAS, AGArea, CATS, CAT_ORDER, CatKey, COURSES, Course, DEPT_LABEL, Dept, Grade, PATHWAYS, PATHWAY_ORDER, PERFORMING_VARIANTS, PathwayId, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import {
-  Plan, PlanKind, Profile, Slot, analyze, buildPlan, gradeStats, optionsFor, priorCourseIds, prereqMet, resolved,
+  Plan, PlanKind, Profile, Slot, analyze, applyEdits, buildPlan, courseOf, encodeCustom, gradeStats, nextAddedId, optionsFor, priorCourseIds, prereqMet, resolved,
   sumCredits, topPathways,
 } from "@/lib/planner";
 import PrintModal from "./PrintModal";
@@ -22,10 +22,11 @@ interface Props {
 export default function PlanView({ profile, overrides, setOverrides, pathway, setPathway, onRetake, goTo }: Props) {
   const tops = useMemo(() => topPathways(profile), [profile]);
   const active = pathway ?? tops[0];
-  const plans = useMemo(() => ({ balanced: buildPlan("balanced", profile, active), rigor: buildPlan("rigor", profile, active) }), [profile, active]);
+  const plans = useMemo(() => ({ balanced: applyEdits(buildPlan("balanced", profile, active), overrides), rigor: applyEdits(buildPlan("rigor", profile, active), overrides) }), [profile, active, overrides]);
   const [view, setView] = useState<View>("balanced");
   const [selected, setSelected] = useState<{ kind: PlanKind; slotId: string } | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [focus, setFocus] = useState<CatKey | null>(null);
 
   const changePathway = (p: PathwayId) => {
     setPathway(p);
@@ -34,6 +35,38 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
   };
   const swap = (kind: PlanKind, slotId: string, courseId: string) => setOverrides((o) => ({ ...o, [`${kind}:${slotId}`]: courseId }));
   const reset = (kind: PlanKind, slotId: string) => setOverrides((o) => { const n = { ...o }; delete n[`${kind}:${slotId}`]; return n; });
+
+  const addClass = (kind: PlanKind, g: Grade) => {
+    const id = nextAddedId(overrides, kind, g);
+    setOverrides((o) => ({ ...o, [`${kind}:+${id}`]: "psych" }));
+    setSelected({ kind, slotId: id });
+  };
+  const removeSlot = (kind: PlanKind, slotId: string) => {
+    setOverrides((o) => {
+      const n = { ...o };
+      if (slotId.includes("-added-")) { delete n[`${kind}:+${slotId}`]; delete n[`${kind}:${slotId}`]; } else n[`${kind}:-${slotId}`] = "1";
+      return n;
+    });
+    setSelected(null);
+  };
+  const restore = (kind: PlanKind) => setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith(`${kind}:-`))));
+  const everyYear = (kind: PlanKind, variant: string) => {
+    setOverrides((o) => {
+      const n = { ...o };
+      const base = applyEdits(buildPlan(kind, profile, active), o);
+      for (const g of [9, 10, 11, 12] as Grade[]) {
+        const want = `${variant}${g - 8}`;
+        const rows = resolved(base, o).filter((r) => r.slot.grade === g);
+        const have = rows.find((r) => new RegExp(`^${variant}\\d$`).test(r.course.id));
+        if (have) { if (have.course.id !== want) n[`${kind}:${have.slot.id}`] = want; continue; }
+        const free = rows.find((r) => r.slot.cat === "open" && !/^(band|choir|orch|theater|dance)\d$/.test(r.course.id));
+        if (free) n[`${kind}:${free.slot.id}`] = want;
+        else { const id = nextAddedId(n, kind, g); n[`${kind}:+${id}`] = want; }
+      }
+      return n;
+    });
+    setSelected(null);
+  };
 
   const kinds: PlanKind[] = view === "compare" ? ["balanced", "rigor"] : [view];
   const selPlan = selected ? plans[selected.kind] : null;
@@ -86,9 +119,11 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
             ? `Honors, AP and capstone courses, capped at ${SCHEDULE_RULES.maxWeightedPerYear} weighted classes per year${profile.workload !== "light" ? " and a 7th class in grades 10–12" : ""}.`
             : view === "balanced"
               ? "Meets MHHS graduation and UC/CSU A–G requirements without a 7th class or extra weight."
-              : "Courses that differ between the two plans are marked with a gold dot."}
+              : "Courses that differ between the two plans are shown in bold; squares use the colour key."}
         </p>
       </div>
+
+      <Legend focus={focus} setFocus={setFocus} />
 
       {/* Body */}
       <div className="mt-8 grid gap-8 xl:grid-cols-[1fr_300px]">
@@ -96,7 +131,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
           {view === "compare"
             ? <CompareTable plans={plans} overrides={overrides} />
             : kinds.map((k) => (
-              <PlanGrid key={k} plan={plans[k]} overrides={overrides} profile={profile} onSelect={(id) => setSelected({ kind: k, slotId: id })} selectedId={selected?.kind === k ? selected.slotId : null} />
+              <PlanGrid key={k} plan={plans[k]} overrides={overrides} profile={profile} focus={focus} onSelect={(id) => setSelected({ kind: k, slotId: id })} selectedId={selected?.kind === k ? selected.slotId : null} onAdd={(g) => addClass(k, g)} onRestore={() => restore(k)} removedCount={Object.keys(overrides).filter((x) => x.startsWith(`${k}:-`)).length} />
             ))}
           <InsightsPanel profile={profile} />
           <ClubTeaser active={active} goTo={goTo} />
@@ -109,7 +144,8 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
       <AnimatePresence>
         {selPlan && selSlot && (
           <CourseDrawer key="drawer" plan={selPlan} slot={selSlot} overrides={overrides} profile={profile}
-            onSwap={(c) => swap(selPlan.kind, selSlot.id, c)} onReset={() => reset(selPlan.kind, selSlot.id)} onClose={() => setSelected(null)} />
+            onSwap={(c) => swap(selPlan.kind, selSlot.id, c)} onReset={() => reset(selPlan.kind, selSlot.id)} onClose={() => setSelected(null)}
+            onRemove={() => removeSlot(selPlan.kind, selSlot.id)} onEveryYear={(v) => everyYear(selPlan.kind, v)} />
         )}
       </AnimatePresence>
       {printing && <PrintModal plans={plans} overrides={overrides} profile={profile} onClose={() => setPrinting(false)} />}
@@ -119,7 +155,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
 
 /* ───────────────────────── Plan grid ───────────────────────── */
 
-function PlanGrid({ plan, overrides, profile, onSelect, selectedId }: { plan: Plan; overrides: Record<string, string>; profile: Profile; onSelect: (id: string) => void; selectedId: string | null }) {
+function PlanGrid({ plan, overrides, profile, onSelect, selectedId, focus, onAdd, onRestore, removedCount }: { plan: Plan; overrides: Record<string, string>; profile: Profile; onSelect: (id: string) => void; selectedId: string | null; focus: CatKey | null; onAdd: (g: Grade) => void; onRestore: () => void; removedCount: number }) {
   const rows = resolved(plan, overrides);
   return (
     <section aria-label={`${PLAN_NAME[plan.kind]} plan`}>
@@ -143,16 +179,37 @@ function PlanGrid({ plan, overrides, profile, onSelect, selectedId }: { plan: Pl
                 {st.over && <p role="alert" className="mb-2 rounded-md bg-[#F7E5DF] px-2 py-1.5 text-[11.5px] leading-snug text-warn">MHHS recommends at most {SCHEDULE_RULES.maxWeightedPerYear} Honors/AP classes a year.</p>}
                 <div className="space-y-2">
                   {rows.filter((r) => r.slot.grade === g).map(({ slot, course }) => (
-                    <SlotCard key={slot.id} slot={slot} course={course} kind={plan.kind} pathwayName={PATHWAYS[plan.pathway].name}
+                    <SlotCard key={slot.id} slot={slot} course={course} kind={plan.kind} dim={!!focus && catOf(slot.cat === "pathway", course.dept) !== focus}
                       unmet={!prereqMet(course, prior)} selected={selectedId === slot.id} onClick={() => onSelect(slot.id)} />
                   ))}
                 </div>
+                <button onClick={() => onAdd(g)} disabled={st.periods >= 7} className="mt-2 w-full rounded-[8px] border border-dashed border-line py-2 text-[12px] font-medium text-slate2 transition-colors hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-40">
+                  {st.periods >= 7 ? "7 classes — the maximum" : "+ Add a class"}
+                </button>
               </div>
             );
           })}
         </div>
       </div>
+      {removedCount > 0 && <button onClick={onRestore} className="eyebrow mt-3 underline decoration-gold underline-offset-4 hover:text-ink">Restore {removedCount} removed {removedCount === 1 ? "class" : "classes"}</button>}
     </section>
+  );
+}
+
+function Legend({ focus, setFocus }: { focus: CatKey | null; setFocus: (c: CatKey | null) => void }) {
+  return (
+    <div className="mt-6" role="group" aria-label="Colour key — click to highlight a subject">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="eyebrow mr-1">Colour key</span>
+        {CAT_ORDER.map((c) => (
+          <button key={c} onClick={() => setFocus(focus === c ? null : c)} aria-pressed={focus === c}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition-colors ${focus === c ? "border-ink bg-white text-ink" : "border-line bg-white text-slate2 hover:border-ink"}`}>
+            <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: CATS[c].color }} />{CATS[c].label}
+          </button>
+        ))}
+        {focus && <button onClick={() => setFocus(null)} className="eyebrow ml-1 underline underline-offset-4">Clear</button>}
+      </div>
+    </div>
   );
 }
 
@@ -161,22 +218,23 @@ function WeightTag({ w }: { w: Course["weight"] }) {
   return <span className="rounded-[3px] bg-gold px-1.5 py-[1px] font-mono text-[10px] font-semibold text-navy">{w === "ap" ? "AP" : "H"}</span>;
 }
 
-function SlotCard({ slot, course, unmet, selected, onClick, kind }: { slot: Slot; course: Course; unmet: boolean; selected: boolean; onClick: () => void; kind: PlanKind; pathwayName: string }) {
+function SlotCard({ slot, course, unmet, selected, onClick, kind, dim }: { slot: Slot; course: Course; unmet: boolean; selected: boolean; onClick: () => void; kind: PlanKind; dim: boolean }) {
   const x = useSpring(useMotionValue(0), { stiffness: 300, damping: 20 });
   const y = useSpring(useMotionValue(0), { stiffness: 300, damping: 20 });
   const isPath = slot.cat === "pathway";
+  const cat = CATS[catOf(isPath, course.dept)];
   const agKeys = Object.keys(course.ag).join("").toUpperCase();
   return (
     <motion.button
-      layout layoutId={`${kind === "rigor" ? "" : ""}slot-${slot.id}`} style={{ x, y }}
+      layout layoutId={`slot-${slot.id}`} style={{ x, y, background: cat.soft, opacity: dim ? 0.3 : 1 }}
       transition={{ type: "spring", stiffness: 380, damping: 34 }}
       onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); x.set(((e.clientX - r.left) / r.width - 0.5) * 6); y.set(((e.clientY - r.top) / r.height - 0.5) * 4); }}
       onMouseLeave={() => { x.set(0); y.set(0); }}
       whileTap={{ scale: 0.985 }}
       onClick={onClick} aria-label={`Grade ${slot.grade} ${slot.label}: ${course.name}. Open details`}
-      className={`relative block w-full rounded-[8px] border bg-card py-2.5 pl-3.5 pr-3 text-left transition-colors hover:border-ink ${selected ? "border-navy ring-1 ring-navy" : "border-line"}`}
+      className={`relative block w-full rounded-[8px] border py-2.5 pl-3.5 pr-3 text-left transition-colors hover:border-ink ${selected ? "border-navy ring-1 ring-navy" : "border-line"}`}
     >
-      <span aria-hidden className={`absolute inset-y-2 left-0 w-[3px] rounded-r ${isPath ? "bg-gold" : "bg-line"}`} />
+      <span aria-hidden className="absolute inset-y-0 left-0 w-[5px] rounded-l-[8px]" style={{ background: cat.color, printColorAdjust: "exact" }} />
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-slate2">
           {isPath && course.tier ? <span className="text-[#8a6a10]">{course.tier}</span> : slot.label}
@@ -242,6 +300,7 @@ function Ledger({ plan, overrides, title }: { plan: Plan; overrides: Record<stri
           </li>
         ))}
       </ul>
+      {a.outside && <p className="mt-3 rounded-md bg-goldsoft px-2.5 py-2 text-[11.5px] leading-snug text-ink">World language credit assumed from <b>{a.outside.language}</b> studied outside school. Confirm with your counselor how MHHS and UC/CSU will recognize it.</p>}
       <p className="mt-4 text-[11.5px] leading-relaxed text-slate2">{SCHEDULE_RULES.minGradeWhy} Weighted GPA: an A in Honors/AP = {SCHEDULE_RULES.gpa.weighted.toFixed(1)}; regular = {SCHEDULE_RULES.gpa.regular.toFixed(1)}.</p>
     </div>
   );
@@ -270,7 +329,7 @@ function CompareTable({ plans, overrides }: { plans: Record<PlanKind, Plan>; ove
                   const diff = !(other as Set<string>).has(course.id);
                   return (
                     <li key={slot.id} className="flex items-start gap-2 text-[13px] leading-snug">
-                      <span aria-hidden className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${diff ? "bg-gold" : "bg-line"}`} />
+                      <span aria-hidden className="mt-[6px] h-2 w-2 shrink-0 rounded-[2px]" style={{ background: CATS[catOf(slot.cat === "pathway", course.dept)].color, opacity: diff ? 1 : 0.45 }} />
                       <span className={diff ? "font-semibold" : "text-slate2"}>{course.name}</span>
                       <WeightTag w={course.weight} />
                     </li>
@@ -289,14 +348,16 @@ function InsightsPanel({ profile }: { profile: Profile }) {
   const ins = analyzeBackground(profile.background ?? "");
   const ask = (p: string) => window.dispatchEvent(new CustomEvent("advisor:open", { detail: p }));
   const lang = profile.language === "other" ? profile.languageOther?.trim() : "";
+  const covered = profile.language === "done" ? profile.languageOther?.trim() || "a world language" : "";
   return (
     <section aria-labelledby="read" className="rounded-[14px] border border-line bg-card p-6">
       <p className="eyebrow">Advisor&apos;s read</p>
       <h2 id="read" className="display mt-2 text-[32px] leading-tight text-navy">How your answers shaped this plan</h2>
-      {ins.bullets.length === 0 && !lang && <p className="mt-3 text-[14px] text-slate2">Add what you already do or have achieved (retake the quiz) and it will appear here, shaping your pathway ranking, clubs and tips.</p>}
+      {ins.bullets.length === 0 && !lang && !covered && <p className="mt-3 text-[14px] text-slate2">Add what you already do or have achieved (retake the quiz) and it will appear here, shaping your pathway ranking, clubs and tips.</p>}
       <ul className="mt-4 space-y-2 text-[14px] leading-relaxed">
         {ins.bullets.map((b) => <li key={b} className="flex gap-2"><span aria-hidden className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-gold" />{b}</li>)}
         {lang && <li className="flex gap-2"><span aria-hidden className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-gold" />You chose {lang} as your world language: it&apos;s planned as a 3-year sequence. Ask your counselor whether MHHS offers it or how a proficiency assessment or online option could count for UC/CSU.</li>}
+        {covered && <li className="flex gap-2"><span aria-hidden className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-gold" />You already have {covered} covered outside school, so we freed those class slots for other courses. Ask your counselor how MHHS and UC/CSU will recognize it — often a proficiency exam or documented coursework.</li>}
         {ins.tips.map((t) => <li key={t} className="flex gap-2 text-slate2"><span aria-hidden className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-line" />{t}</li>)}
       </ul>
       <div className="mt-5 flex flex-wrap gap-2">
@@ -318,10 +379,12 @@ function ClubTeaser({ active, goTo }: { active: PathwayId; goTo: (t: "activities
 
 /* ───────────────────────── Drawer ───────────────────────── */
 
-function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose }: {
-  plan: Plan; slot: Slot; overrides: Record<string, string>; profile: Profile; onSwap: (id: string) => void; onReset: () => void; onClose: () => void;
+function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose, onRemove, onEveryYear }: {
+  plan: Plan; slot: Slot; overrides: Record<string, string>; profile: Profile; onSwap: (id: string) => void; onReset: () => void; onClose: () => void; onRemove: () => void; onEveryYear: (variant: string) => void;
 }) {
-  const course = COURSES[overrides[`${plan.kind}:${slot.id}`] ?? slot.courseId];
+  const course = courseOf(overrides[`${plan.kind}:${slot.id}`] ?? slot.courseId);
+  const cat = CATS[catOf(slot.cat === "pathway", course.dept)];
+  const variant = /^(band|choir|orch|theater|dance)\d$/.test(course.id) ? course.id.replace(/\d$/, "") : null;
   const overridden = `${plan.kind}:${slot.id}` in overrides;
   const prior = priorCourseIds(plan, overrides, slot.grade, profile);
   const met = prereqMet(course, prior);
@@ -343,7 +406,7 @@ function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose
         initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", stiffness: 380, damping: 40 }}>
         <div className="flex items-start justify-between gap-4 border-b border-line p-5">
           <div>
-            <p className="eyebrow">Grade {slot.grade} · {slot.label}{slot.seventh ? " · 7th class" : ""}</p>
+            <p className="eyebrow flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: cat.color }} />Grade {slot.grade} · {cat.label}{slot.seventh ? " · 7th class" : ""}</p>
             <h2 className="display mt-2 text-[34px] leading-[1.05] text-navy">{course.name}</h2>
           </div>
           <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-white hover:border-ink"><X size={16} /></button>
@@ -378,13 +441,13 @@ function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose
               <ol className="relative space-y-3 border-l border-line pl-5">
                 {pathway.seq.map((s) => {
                   const here = s.grade === slot.grade;
-                  const picked = plan.slots.find((x) => x.cat === "pathway" && x.grade === s.grade)!;
-                  const c = COURSES[overrides[`${plan.kind}:${picked.id}`] ?? picked.courseId];
+                  const picked = plan.slots.find((x) => x.cat === "pathway" && x.grade === s.grade);
+                  const c = picked ? courseOf(overrides[`${plan.kind}:${picked.id}`] ?? picked.courseId) : null;
                   return (
                     <li key={s.grade} className="relative">
                       <span className={`absolute -left-[26px] top-1.5 h-2.5 w-2.5 rounded-full border ${here ? "border-gold bg-gold" : s.grade < slot.grade ? "border-navy bg-navy" : "border-line bg-paper"}`} />
                       <p className="eyebrow">Grade {s.grade} · {s.tier}{s.tier === "Capstone" && pathway.cte ? " · Pathway completer" : ""}</p>
-                      <p className={`text-[14px] ${here ? "font-semibold text-ink" : "text-slate2"}`}>{c.name}</p>
+                      <p className={`text-[14px] ${here ? "font-semibold text-ink" : "text-slate2"}`}>{c ? c.name : "(removed from your plan)"}</p>
                     </li>
                   );
                 })}
@@ -418,8 +481,76 @@ function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose
               })}
             </ul>
           </div>
+
+          <EditTools slot={slot} plan={plan} overrides={overrides} profile={profile} onSwap={onSwap} />
+
+          {variant && (
+            <div className="rounded-[10px] border border-line bg-card p-4">
+              <p className="eyebrow">Keep going</p>
+              <button className="btn-ghost mt-2" onClick={() => onEveryYear(variant)}>Take {PERFORMING_VARIANTS[variant]} every year (grades 9–12)</button>
+              <p className="mt-2 text-[12px] leading-relaxed text-slate2">Uses open elective slots first and adds a class in any year with no free slot. Remove another class if that makes a year too heavy.</p>
+            </div>
+          )}
+
+          <button onClick={onRemove} className="text-[13px] text-warn underline underline-offset-4 hover:no-underline">Remove this class from my plan</button>
         </div>
       </motion.aside>
     </>
+  );
+}
+
+/* ───────────────────────── Edit tools: browse any course / custom course ───────────────────────── */
+
+function EditTools({ slot, plan, overrides, profile, onSwap }: { slot: Slot; plan: Plan; overrides: Record<string, string>; profile: Profile; onSwap: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [name, setName] = useState("");
+  const [dept, setDept] = useState<Dept>("elective");
+  const [weight, setWeight] = useState<Course["weight"]>("regular");
+  const [ag, setAg] = useState<AGArea | "">("g");
+  const [credits, setCredits] = useState(10);
+  const prior = priorCourseIds(plan, overrides, slot.grade, profile);
+  const all = Object.values(COURSES).filter((c) => c.grades.includes(slot.grade) && c.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 40);
+
+  return (
+    <div className="space-y-3">
+      <details className="rounded-[10px] border border-line bg-card p-4">
+        <summary className="cursor-pointer text-[13px] font-semibold">Browse every course for grade {slot.grade}</summary>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search courses…" aria-label="Search courses" className="mt-3 w-full rounded-full border border-line bg-paper px-4 py-2 text-[13px] outline-none focus:border-navy" />
+        <ul className="mt-3 max-h-[260px] space-y-1.5 overflow-y-auto">
+          {all.map((c) => (
+            <li key={c.id}>
+              <button onClick={() => onSwap(c.id)} className="flex w-full items-center justify-between gap-2 rounded-[6px] border border-line px-3 py-2 text-left text-[13px] hover:border-ink">
+                <span className="flex items-center gap-2"><span aria-hidden className="h-2 w-2 rounded-[2px]" style={{ background: CATS[catOf(false, c.dept)].color }} />{c.name}</span>
+                {!prereqMet(c, prior) && <span className="font-mono text-[10px] text-warn">prereq?</span>}
+              </button>
+            </li>
+          ))}
+          {all.length === 0 && <li className="text-[12.5px] text-slate2">No match — add it as a custom course below.</li>}
+        </ul>
+      </details>
+
+      <details className="rounded-[10px] border border-line bg-card p-4">
+        <summary className="cursor-pointer text-[13px] font-semibold">Add a custom course</summary>
+        <p className="mt-2 text-[12px] leading-relaxed text-slate2">For a course that isn&apos;t listed — a dual-enrollment class, an online course or something your counselor suggested.</p>
+        <div className="mt-3 grid gap-2">
+          <input value={name} onChange={(e) => setName(e.target.value.slice(0, 60))} placeholder="Course name" aria-label="Course name" className="rounded-[8px] border border-line bg-paper px-3 py-2 text-[13px] outline-none focus:border-navy" />
+          <div className="grid grid-cols-2 gap-2">
+            <select value={dept} onChange={(e) => { const d = e.target.value as Dept; setDept(d); setAg(({ english: "b", math: "c", science: "d", history: "a", language: "e", vapa: "f", elective: "g" } as Record<string, AGArea>)[d] ?? ""); }} aria-label="Subject area" className="rounded-[8px] border border-line bg-paper px-2 py-2 text-[13px]">
+              {(Object.keys(DEPT_LABEL) as Dept[]).map((d) => <option key={d} value={d}>{DEPT_LABEL[d]}</option>)}
+            </select>
+            <select value={weight} onChange={(e) => setWeight(e.target.value as Course["weight"])} aria-label="Weight" className="rounded-[8px] border border-line bg-paper px-2 py-2 text-[13px]">
+              <option value="regular">Regular (4.0)</option><option value="honors">Honors (5.0)</option><option value="ap">AP (5.0)</option>
+            </select>
+            <select value={ag} onChange={(e) => setAg(e.target.value as AGArea | "")} aria-label="A–G area" className="rounded-[8px] border border-line bg-paper px-2 py-2 text-[13px]">
+              <option value="">Not A–G</option>{AG_AREAS.map((a) => <option key={a.id} value={a.id}>A–G ({a.id}) {a.name}</option>)}
+            </select>
+            <select value={credits} onChange={(e) => setCredits(Number(e.target.value))} aria-label="Credits" className="rounded-[8px] border border-line bg-paper px-2 py-2 text-[13px]">
+              <option value={10}>10 credits (year)</option><option value={5}>5 credits (semester)</option>
+            </select>
+          </div>
+          <button className="btn-navy justify-center" disabled={name.trim().length < 2} onClick={() => onSwap(encodeCustom({ name: name.trim(), dept, weight, ag, credits }))}>Use this course</button>
+        </div>
+      </details>
+    </div>
   );
 }

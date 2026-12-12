@@ -1,5 +1,5 @@
 import { COURSES, GRAD_REQS, PATHWAYS, SCHEDULE_RULES, PathwayId } from "@/data/mhhsData";
-import { Profile, buildPlan, resolved, topPathways, analyze } from "./planner";
+import { Profile, applyEdits, buildPlan, resolved, topPathways, analyze } from "./planner";
 
 /** Compact, anonymous summary of the student's answers and plans, sent with advisor questions. */
 export function buildContext(profile: Profile | null, overrides: Record<string, string>, pathway: PathwayId | null): string {
@@ -7,11 +7,11 @@ export function buildContext(profile: Profile | null, overrides: Record<string, 
   const active = pathway ?? topPathways(profile)[0];
   const lines = [
     `Top pathway matches: ${topPathways(profile).map((p) => PATHWAYS[p].name).join(", ")}. Selected pathway: ${PATHWAYS[active].name}.`,
-    `Math start: ${profile.math}. Workload preference: ${profile.workload}. Language: ${profile.language === "other" ? `other (${profile.languageOther || "unspecified"})` : profile.language}. Creative outlet: ${profile.creative}. Outside-class preferences: ${profile.vibe.join(", ") || "none"}.`,
+    `Math start: ${profile.math}. Workload preference: ${profile.workload}. Language: ${profile.language === "other" ? `other (${profile.languageOther || "unspecified"})` : profile.language === "done" ? `already covered outside school (${profile.languageOther || "unspecified"}) - provisional, needs counselor verification` : profile.language}. Creative outlet: ${profile.creative}. Outside-class preferences: ${profile.vibe.join(", ") || "none"}.`,
     `Student says they already do/achieved: ${profile.background?.trim() || "(nothing provided)"}`,
   ];
   for (const kind of ["balanced", "rigor"] as const) {
-    const plan = buildPlan(kind, profile, active);
+    const plan = applyEdits(buildPlan(kind, profile, active), overrides);
     const a = analyze(plan, overrides);
     lines.push(`\n${kind === "balanced" ? "Option A Balanced" : "Option B High-Rigor"} plan (${a.total} credits; graduation ${a.gradOK ? "met" : "NOT met"}; A-G ${a.agOK ? "met" : "gap"}):`);
     for (const g of [9, 10, 11, 12]) {

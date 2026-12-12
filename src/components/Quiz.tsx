@@ -22,7 +22,8 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
   const step = QUIZ[i];
   const chosen = a[step.id] ?? [];
   const last = i === QUIZ.length - 1;
-  const needsOther = step.otherId && chosen.includes(step.otherId) && other.trim().length < 2;
+  const showOther = !!((step.otherId && chosen.includes(step.otherId)) || (step.doneId && chosen.includes(step.doneId)));
+  const needsOther = showOther && other.trim().length < 2;
   const canNext = !needsOther && (chosen.length > 0 || step.text || step.id === "subjects" || step.id === "careers" || step.id === "vibe");
 
   const toggle = (id: string) => {
@@ -64,12 +65,12 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
           <h2 id="quiz-title" className="display max-w-[16ch] text-[44px] leading-[1.02] text-navy md:text-[68px]">{step.title}</h2>
           <p className="mt-4 text-[15px] text-slate2">{step.hint}{step.multi && <span className="ml-2 font-mono text-[12px]">{chosen.length}/{step.max}</span>}</p>
 
-          {step.otherId && chosen.includes(step.otherId) && (
+          {showOther && (
             <div className="mt-6">
-              <label htmlFor="lang-other" className="eyebrow">Which language?</label>
-              <input id="lang-other" value={other} onChange={(e) => setOther(e.target.value.slice(0, 40))} placeholder="e.g. Punjabi"
+              <label htmlFor="lang-other" className="eyebrow">{step.doneId && chosen.includes(step.doneId) ? "Which language, and how did you learn it?" : "Which language?"}</label>
+              <input id="lang-other" value={other} onChange={(e) => setOther(e.target.value.slice(0, 40))} placeholder={step.doneId && chosen.includes(step.doneId) ? "e.g. Kannada (weekend school)" : "e.g. Punjabi"}
                 className="mt-2 block w-full max-w-[420px] rounded-[10px] border border-navy bg-white px-4 py-3 text-[15px] outline-none" />
-              <p className="mt-2 max-w-[60ch] text-[12.5px] text-slate2">We&apos;ll plan a 3-year slot for it. Ask your counselor whether MHHS offers it or whether a proficiency assessment or online option can count.</p>
+              <p className="mt-2 max-w-[60ch] text-[12.5px] text-slate2">{step.doneId && chosen.includes(step.doneId) ? "We'll free those class slots for other courses and mark your language as provisional credit. Ask your counselor how MHHS and UC/CSU recognize it (often a proficiency exam or transcript)." : "We'll plan a 3-year slot for it. Ask your counselor whether MHHS offers it or whether a proficiency assessment or online option can count."}</p>
             </div>
           )}
           {step.text && (

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Copy, Printer, X } from "lucide-react";
 import Logo from "./Logo";
-import { Grade, PATHWAYS, SCHEDULE_RULES } from "@/data/mhhsData";
+import { CATS, Grade, PATHWAYS, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import { Plan, PlanKind, Profile, analyze, gradeStats, planAsText, resolved, sumCredits } from "@/lib/planner";
 
 const GRADES: Grade[] = [9, 10, 11, 12];
@@ -65,7 +65,7 @@ export default function PrintModal({ plans, overrides, profile, onClose }: { pla
                         <p className="border-b border-ink pb-1 font-mono text-[10px] uppercase tracking-[0.1em]">Grade {g} · {st.credits} cr · {st.weighted} H/AP</p>
                         <ol className="mt-1.5 space-y-1">
                           {rows.filter((r) => r.slot.grade === g).map(({ slot, course }) => (
-                            <li key={slot.id} className="text-[11.5px] leading-snug">
+                            <li key={slot.id} className="border-l-4 pl-1.5 text-[11.5px] leading-snug" style={{ borderColor: CATS[catOf(slot.cat === "pathway", course.dept)].color, printColorAdjust: "exact" }}>
                               {course.name}{course.weight !== "regular" && <b className="ml-1 font-mono text-[9px]">{course.weight === "ap" ? "AP" : "H"}</b>}
                               <span className="ml-1 font-mono text-[9px] text-slate2">{sumCredits(course)}cr</span>
                             </li>
@@ -75,6 +75,7 @@ export default function PrintModal({ plans, overrides, profile, onClose }: { pla
                     );
                   })}
                 </div>
+                {a.outside && <p className="mt-3 text-[11.5px]"><b>Note:</b> World-language credit is assumed from {a.outside.language} studied outside school — pending counselor/UC verification.</p>}
                 <div className="mt-4 grid grid-cols-2 gap-6 text-[12px]">
                   <div>
                     <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-slate2">Graduation · {a.total}/{SCHEDULE_RULES.totalCredits} credits</p>

@@ -25,7 +25,7 @@ export interface Slot {
   courseId: string;
   seventh?: boolean;
 }
-export interface Plan { kind: PlanKind; pathway: PathwayId; slots: Slot[] }
+export interface Plan { kind: PlanKind; pathway: PathwayId; slots: Slot[]; outside?: { language: string } }
 
 /* ─────────── Pathway scoring ─────────── */
 
@@ -102,16 +102,28 @@ export function buildPlan(kind: PlanKind, profile: Profile, pathwayId: PathwayId
   const langYear = (g: Grade) => (seven ? g - 9 : g - 10);
 
   // the 'open' slot: VAPA if the pathway doesn't already cover it
-  const vapaCourse = ["band", "choir", "orch", "theater", "dance"].includes(profile.creative) ? `${profile.creative}1` : "art1";
+  const langDone = profile.language === "done";
+  const perfCreative = ["band", "choir", "orch", "theater", "dance"].includes(profile.creative) ? profile.creative : null;
   const covered = pathway.vapa;
   const usedMathMax = Math.max(...math.filter(Boolean).map((m) => COURSES[m![0]].mathLevel ?? 0));
+  // free slots (open electives, or world-language slots freed by outside credit) fill in this order
+  let perfLevel = 0; const perfGrades = new Set<number>();
+  const misc: string[] = covered
+    ? [...(usedMathMax < 4 && !seven ? ["stats"] : []), "psych", "leadership", "online", "yearbook"]
+    : perfCreative ? ["psych", "leadership", "online", "yearbook"] : ["art1", "psych", "leadership", "online"];
+  const nextOpen = (g: Grade): string => {
+    if (!covered && perfCreative && !perfGrades.has(g) && perfLevel < 4) { perfGrades.add(g); return `${perfCreative}${++perfLevel}`; }
+    const i = misc.findIndex((c) => c !== "stats" || g === 12); // Statistics needs Math 3 done in an earlier year
+    return (i >= 0 ? misc.splice(i, 1)[0] : undefined) ?? "psych";
+  };
 
   const slots: Slot[] = [];
   const upgradeCandidates: Record<number, { slot: Slot; up: string }[]> = { 9: [], 10: [], 11: [], 12: [] };
   const counters: Record<string, number> = {};
 
   for (const g of [9, 10, 11, 12] as Grade[]) {
-    for (const spec of template[g]) {
+    for (const raw of template[g]) {
+      const spec = raw.cat === "language" && langDone ? { ...raw, cat: "open" as SlotCat, label: "Open Elective" } : raw;
       const n = (counters[`${g}-${spec.cat}`] = (counters[`${g}-${spec.cat}`] ?? 0) + 1);
       let base = ""; let up: string | null = null;
       switch (spec.cat) {
@@ -133,9 +145,7 @@ export function buildPlan(kind: PlanKind, profile: Profile, pathwayId: PathwayId
           break;
         }
         case "open": {
-          if (!covered) base = vapaCourse;
-          else if (usedMathMax < 4 && !seven) base = "stats";
-          else base = "psych";
+          base = nextOpen(g);
           up = COURSES[base].upgrade ?? null; break;
         }
       }
@@ -164,14 +174,49 @@ export function buildPlan(kind: PlanKind, profile: Profile, pathwayId: PathwayId
       }
     }
   }
-  return { kind, pathway: pathwayId, slots };
+  return { kind, pathway: pathwayId, slots, outside: langDone ? { language: profile.languageOther?.trim() || "a world language" } : undefined };
 }
 
 /* ─────────── Analysis ─────────── */
 
+/* ─────────── Custom courses & edits ─────────── */
+
+const customCache = new Map<string, Course>();
+export function encodeCustom(c: { name: string; dept: Dept; weight: Course["weight"]; ag: AGArea | ""; credits: number }): string {
+  return "custom:" + JSON.stringify({ n: c.name.slice(0, 60), d: c.dept, w: c.weight, a: c.ag, c: c.credits });
+}
+export function courseOf(id: string): Course {
+  if (!id.startsWith("custom:")) return COURSES[id];
+  const hit = customCache.get(id); if (hit) return hit;
+  const x = JSON.parse(id.slice(7)) as { n: string; d: Dept; w: Course["weight"]; a: AGArea | ""; c: number };
+  const c: Course = {
+    id, name: x.n, dept: x.d, grades: [9, 10, 11, 12], weight: x.w, credits: { [x.d]: x.c }, ag: x.a ? { [x.a]: x.c } : {},
+    desc: "A custom course you added.", verified: false, note: "Custom course — confirm it exists at MHHS and counts toward the area you expect.",
+  };
+  customCache.set(id, c); return c;
+}
+
+/** Apply the student's added / removed classes on top of a generated plan. */
+export function applyEdits(plan: Plan, overrides: Record<string, string>): Plan {
+  const k = plan.kind;
+  const removed = new Set<string>(); const added: Slot[] = [];
+  for (const [key, val] of Object.entries(overrides)) {
+    if (!key.startsWith(`${k}:`)) continue;
+    const rest = key.slice(k.length + 1);
+    if (rest.startsWith("-")) removed.add(rest.slice(1));
+    else if (rest.startsWith("+")) { const id = rest.slice(1); added.push({ id, grade: parseInt(id, 10) as Grade, cat: "open", label: "Added class", courseId: val }); }
+  }
+  const slots = [...plan.slots.filter((s) => !removed.has(s.id)), ...added].sort((a, b) => a.grade - b.grade);
+  return { ...plan, slots };
+}
+export function nextAddedId(overrides: Record<string, string>, kind: PlanKind, grade: Grade): string {
+  let n = 1; while (`${kind}:+${grade}-added-${n}` in overrides) n++;
+  return `${grade}-added-${n}`;
+}
+
 export function gradeStats(plan: Plan, overrides: Record<string, string>, grade: Grade) {
   const ss = plan.slots.filter((s) => s.grade === grade);
-  const courses = ss.map((s) => COURSES[overrides[`${plan.kind}:${s.id}`] ?? s.courseId]);
+  const courses = ss.map((s) => courseOf(overrides[`${plan.kind}:${s.id}`] ?? s.courseId));
   const credits = courses.reduce((a, c) => a + sumCredits(c), 0);
   const weighted = courses.filter((c) => c.weight !== "regular").length;
   return { credits, weighted, periods: ss.length, over: weighted > SCHEDULE_RULES.maxWeightedPerYear };
@@ -179,7 +224,7 @@ export function gradeStats(plan: Plan, overrides: Record<string, string>, grade:
 export const sumCredits = (c: Course) => Object.values(c.credits).reduce((a, b) => a + (b ?? 0), 0);
 
 export function resolved(plan: Plan, overrides: Record<string, string>): { slot: Slot; course: Course }[] {
-  return plan.slots.map((s) => ({ slot: s, course: COURSES[overrides[`${plan.kind}:${s.id}`] ?? s.courseId] }));
+  return plan.slots.map((s) => ({ slot: s, course: courseOf(overrides[`${plan.kind}:${s.id}`] ?? s.courseId) }));
 }
 
 export function analyze(plan: Plan, overrides: Record<string, string>) {
@@ -209,6 +254,7 @@ export function analyze(plan: Plan, overrides: Record<string, string>) {
   for (const c of list) for (const [a, v] of Object.entries(c.ag)) agEarned[a as AGArea] += v as number;
   // UC counts surplus a–f courses toward the area g college-prep elective
   for (const a of AG_AREAS) if (a.id !== "g") agEarned.g += Math.max(0, agEarned[a.id] - a.required * 10);
+  if (plan.outside) agEarned.e += 20; // provisional: outside-school language, pending counselor verification
   const ag = AG_AREAS.map((a) => {
     const years = agEarned[a.id] / 10;
     const status: "met" | "rec" | "gap" = years >= a.recommended ? "rec" : years >= a.required ? "met" : "gap";
@@ -216,7 +262,7 @@ export function analyze(plan: Plan, overrides: Record<string, string>) {
   });
   const gradOK = grad.every((g) => g.met) && total >= SCHEDULE_RULES.totalCredits;
   const agOK = ag.every((a) => a.status !== "gap");
-  return { total, grad, ag, gradOK, agOK };
+  return { total, grad, ag, gradOK, agOK, outside: plan.outside };
 }
 
 /* ─────────── Swap options & prerequisites ─────────── */
@@ -252,8 +298,8 @@ export function optionsFor(slot: Slot, plan: Plan, overrides: Record<string, str
       return step.options.map((o) => COURSES[o]);
     }
     case "open":
-      return all.filter((c) => fits(c) && !c.pathway && ["elective", "vapa", "language", "math", "science"].includes(c.dept) && c.id !== "ethhealth")
-        .concat(all.filter((c) => c.pathway && c.pathway !== plan.pathway && c.tier === "Introductory" && fits(c) && c.pathway !== "humanities"));
+      return all.filter((c) => fits(c) && (!c.pathway || c.pathway === "performing") && ["elective", "vapa", "language", "math", "science"].includes(c.dept) && c.id !== "ethhealth")
+        .concat(all.filter((c) => c.pathway && c.pathway !== plan.pathway && c.pathway !== "performing" && c.tier === "Introductory" && fits(c) && c.pathway !== "humanities"));
   }
 }
 

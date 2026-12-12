@@ -323,7 +323,7 @@ export interface QuizOption {
 export interface QuizStep {
   id: "subjects" | "careers" | "math" | "workload" | "language" | "background" | "creative" | "vibe";
   title: string; hint: string; multi: boolean; max?: number; options: QuizOption[];
-  /** option id that reveals a free-text box */ otherId?: string;
+  /** option id that reveals a free-text box */ otherId?: string; doneId?: string;
   /** free-text step */ text?: boolean;
 }
 
@@ -382,8 +382,9 @@ export const QUIZ: QuizStep[] = [
       { id: "spanish", label: "Spanish" },
       { id: "french", label: "French" },
       { id: "other", label: "Another language", sub: "Type it below — e.g. Punjabi, Hindi, Mandarin, Tagalog." },
+      { id: "done", label: "Already covered outside school", sub: "You've studied or certified a language elsewhere (e.g. Kannada) and want that time free for other classes." },
     ],
-    otherId: "other",
+    otherId: "other", doneId: "done",
   },
   {
     id: "background", multi: false, text: true, options: [],
@@ -630,3 +631,25 @@ export const PLAYBOOKS: Record<PathwayId, Playbook> = {
     byGrade: { 9: "Join Debate or MUN and read widely.", 10: "Compete in Mock Trial or Decathlon.", 11: "Intern or volunteer; build a writing sample.", 12: "Write a senior capstone; scholarships and applications." },
   },
 };
+
+/* ───────────────────────────── Colour coding ───────────────────────────── */
+
+export type CatKey = "english" | "math" | "science" | "history" | "language" | "pathway" | "arts" | "wellness" | "elective";
+export const CATS: Record<CatKey, { label: string; color: string; soft: string }> = {
+  english: { label: "English", color: "#2F5FA8", soft: "#E8EEF8" },
+  math: { label: "Math", color: "#C2562B", soft: "#FBEBE3" },
+  science: { label: "Science", color: "#2E8B57", soft: "#E6F3EC" },
+  history: { label: "History", color: "#7B4FA0", soft: "#F0E9F6" },
+  language: { label: "World Language", color: "#C23B6B", soft: "#FAE7EE" },
+  pathway: { label: "Pathway", color: "#C59B27", soft: "#F8F0D8" },
+  arts: { label: "Arts", color: "#138A8E", soft: "#E1F2F2" },
+  wellness: { label: "PE & Health", color: "#5F6B7A", soft: "#ECEEF1" },
+  elective: { label: "Elective", color: "#8B6F47", soft: "#F3EDE4" },
+};
+export const CAT_ORDER: CatKey[] = ["english", "math", "science", "history", "language", "pathway", "arts", "wellness", "elective"];
+export function catOf(isPathwaySlot: boolean, dept: Dept): CatKey {
+  if (isPathwaySlot) return "pathway";
+  if (dept === "pe" || dept === "health") return "wellness";
+  if (dept === "vapa") return "arts";
+  return dept as CatKey;
+}
