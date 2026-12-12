@@ -140,3 +140,12 @@ create policy reports_insert on public.reports for insert to authenticated with 
 -- (Nobody can read reports from the app. Review them in the dashboard: Table Editor -> reports.)
 
 -- Moderation, done in the dashboard Table Editor: set posts.hidden / replies.hidden to true to remove something from view.
+
+-- Table access for signed-in users (newer Supabase projects don't grant this automatically).
+-- Row-level security above still decides which rows each person can see or change.
+grant usage on schema public to authenticated;
+grant select on public.profiles to authenticated;
+grant select, insert, update, delete on public.saved_plans to authenticated;
+grant select, insert, delete on public.posts to authenticated;
+grant select, insert, delete on public.replies to authenticated;
+grant insert on public.reports to authenticated;
