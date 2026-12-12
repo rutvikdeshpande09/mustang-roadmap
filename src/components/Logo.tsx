@@ -12,7 +12,7 @@ export default function Logo({ size = 36 }: { size?: number }) {
   if (hasFile)
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src="/mhhs-logo.png" alt="Mountain House High School" style={{ height: size, width: "auto" }} />
+      <img src="/mhhs-logo.png" alt="Mountain House High School" style={{ height: size, width: "auto" }} className="shrink-0" />
     );
   return (
     <span aria-label="Mountain House High School" role="img" style={{ width: size, height: size }}

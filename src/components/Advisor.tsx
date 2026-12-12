@@ -20,7 +20,7 @@ export default function Advisor({ profile, overrides, pathway }: { profile: Prof
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState<"" | "busy" | "down">("");
   const end = useRef<HTMLDivElement>(null);
 
   const send = async (text: string) => {
@@ -32,10 +32,10 @@ export default function Advisor({ profile, overrides, pathway }: { profile: Prof
         body: JSON.stringify({ messages: next, context: buildContext(profile, overrides, pathway) }) });
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json();
-      setOffline(false);
+      setOffline("");
       setMsgs([...next, { role: "assistant", content: d.text }]);
-    } catch {
-      setOffline(true);
+    } catch (e) {
+      setOffline(e instanceof Error && e.message === "429" ? "busy" : "down");
       setMsgs([...next, { role: "assistant", content: localAnswer(t) }]);
     } finally { setBusy(false); }
   };
@@ -81,7 +81,7 @@ export default function Advisor({ profile, overrides, pathway }: { profile: Prof
               <div ref={end} />
             </div>
             <div className="border-t border-line p-3">
-              {offline && <p className="mb-2 text-[11.5px] text-warn">AI advisor unavailable — showing basic answers only.</p>}
+              {offline && <p className="mb-2 text-[11.5px] text-warn">{offline === "busy" ? "The advisor is busy right now — wait a minute and ask again. Showing a basic answer for now." : "AI advisor unavailable — showing basic answers only."}</p>}
               <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex gap-2">
                 <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={1500} placeholder="Ask a question…" aria-label="Your question"
                   className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-[14px] outline-none focus:border-navy" />

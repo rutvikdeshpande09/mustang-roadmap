@@ -34,7 +34,7 @@ export default function Shell() {
         <header className="sticky top-0 z-30 border-b border-line border-t-[4px] border-t-royal bg-paper/95 backdrop-blur-sm">
           <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-6 px-5 py-3 md:px-8">
             <button onClick={() => go("planner")} className="flex items-center gap-3 text-left" aria-label="Mustang Roadmap home">
-              <Logo size={34} />
+              <Logo size={42} />
               <span className="display text-[26px] leading-none text-navy">Mustang Roadmap</span>
               <span className="eyebrow hidden self-end sm:inline">Mountain House High School</span>
             </button>

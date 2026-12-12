@@ -17,13 +17,18 @@ async function generate(system: string, msgs: Msg[]): Promise<string | null> {
   const { GROQ_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY } = process.env;
 
   if (GROQ_API_KEY) {
-    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${GROQ_API_KEY}` },
-      body: JSON.stringify({ model: process.env.GROQ_MODEL || "openai/gpt-oss-120b", max_tokens: 1500, temperature: 0.5, reasoning_effort: "low", messages: [{ role: "system", content: system }, ...msgs] }),
-    });
-    if (!r.ok) throw new Error("upstream");
-    return (await r.json()).choices?.[0]?.message?.content?.trim() ?? "";
+    const models = [process.env.GROQ_MODEL || "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+    let lastStatus = 0;
+    for (const model of models) {
+      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${GROQ_API_KEY}` },
+        body: JSON.stringify({ model, max_tokens: 1500, temperature: 0.5, reasoning_effort: "low", messages: [{ role: "system", content: system }, ...msgs] }),
+      });
+      if (r.ok) return (await r.json()).choices?.[0]?.message?.content?.trim() ?? "";
+      lastStatus = r.status;
+    }
+    throw new Error(lastStatus === 429 ? "busy" : "upstream");
   }
   if (GEMINI_API_KEY) {
     const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
@@ -72,7 +77,8 @@ export async function POST(req: NextRequest) {
   try {
     const text = await generate(`${SYSTEM_PROMPT}\n\n<student_context>\n${context}\n</student_context>`, msgs);
     return NextResponse.json({ text: text ? text.replace(/\*\*/g, "").replace(/^#+\s*/gm, "") : "Sorry, I couldn't come up with an answer. Try rephrasing." });
-  } catch {
-    return NextResponse.json({ error: "upstream" }, { status: 502 });
+  } catch (e) {
+    const busy = e instanceof Error && e.message === "busy";
+    return NextResponse.json({ error: busy ? "busy" : "upstream" }, { status: busy ? 429 : 502 });
   }
 }
