@@ -20,7 +20,7 @@ async function generate(system: string, msgs: Msg[]): Promise<string | null> {
     const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${GROQ_API_KEY}` },
-      body: JSON.stringify({ model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile", max_tokens: 700, temperature: 0.5, messages: [{ role: "system", content: system }, ...msgs] }),
+      body: JSON.stringify({ model: process.env.GROQ_MODEL || "openai/gpt-oss-120b", max_tokens: 1500, temperature: 0.5, reasoning_effort: "low", messages: [{ role: "system", content: system }, ...msgs] }),
     });
     if (!r.ok) throw new Error("upstream");
     return (await r.json()).choices?.[0]?.message?.content?.trim() ?? "";
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const text = await generate(`${SYSTEM_PROMPT}\n\n<student_context>\n${context}\n</student_context>`, msgs);
-    return NextResponse.json({ text: text || "Sorry, I couldn't come up with an answer. Try rephrasing." });
+    return NextResponse.json({ text: text ? text.replace(/\*\*/g, "").replace(/^#+\s*/gm, "") : "Sorry, I couldn't come up with an answer. Try rephrasing." });
   } catch {
     return NextResponse.json({ error: "upstream" }, { status: 502 });
   }
