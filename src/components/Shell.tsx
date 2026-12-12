@@ -1,18 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import { MotionConfig, motion } from "framer-motion";
-import { Compass, Users, Trophy, Flag, MessagesSquare } from "lucide-react";
+import { Compass, Users, Trophy } from "lucide-react";
 import { useStored } from "@/lib/useStored";
-import { ImportedPlan, Profile, applyEdits, buildImported, buildPlan, planAsText, topPathways } from "@/lib/planner";
+import { ImportedPlan, Profile } from "@/lib/planner";
 import { accountsConfigured, getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/useAccount";
 import { PathwayId } from "@/data/mhhsData";
 import Planner from "./Planner";
 import Activities from "./Activities";
 import Athletics from "./Athletics";
-import ClubGuide from "./ClubGuide";
 import Advisor from "./Advisor";
-import Community from "./Community";
 import AccountModal from "./AccountModal";
 import Logo from "./Logo";
 
@@ -20,8 +18,6 @@ const TABS = [
   { id: "planner", label: "4-Year Planner", short: "Planner", icon: Compass, no: "01" },
   { id: "activities", label: "Clubs & Pathways", short: "Clubs", icon: Users, no: "02" },
   { id: "athletics", label: "Athletics", short: "Sports", icon: Trophy, no: "03" },
-  { id: "guide", label: "Start a Club", short: "Guide", icon: Flag, no: "04" },
-  { id: "community", label: "Community", short: "Forum", icon: MessagesSquare, no: "05" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -32,7 +28,7 @@ export default function Shell() {
   const [pathway, setPathway] = useStored<PathwayId | null>("mr:pathway", null);
   const [imported, setImported] = useStored<ImportedPlan | null>("mr:imported", null);
 
-  const { me, ready: accountReady, signOut } = useAccount();
+  const { me, signOut } = useAccount();
   const [accountOpen, setAccountOpen] = useState(false);
   const [synced, setSynced] = useState(false);
 
@@ -55,13 +51,6 @@ export default function Shell() {
     const t = setTimeout(() => { getSupabase()?.from("saved_plans").upsert({ user_id: me.id, data: { profile, overrides, pathway, imported }, updated_at: new Date().toISOString() }); }, 1500);
     return () => clearTimeout(t);
   }, [me, synced, profile, overrides, pathway, imported]);
-
-  const planSummary = () => {
-    if (!profile) return "";
-    const active = pathway ?? topPathways(profile)[0];
-    const plan = applyEdits(imported ? buildImported(imported, active) : buildPlan("balanced", profile, active), overrides);
-    return planAsText(plan, overrides, "My plan");
-  };
 
   const go = (t: TabId) => { setTab(t); window.scrollTo({ top: 0 }); };
 
@@ -103,8 +92,6 @@ export default function Shell() {
           {tab === "planner" && <Planner profile={profile} setProfile={setProfile} overrides={overrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} imported={imported} setImported={setImported} goTo={go} />}
           {tab === "activities" && <Activities profile={profile} goTo={go} />}
           {tab === "athletics" && <Athletics />}
-          {tab === "guide" && <ClubGuide profile={profile} pathway={pathway} />}
-          {tab === "community" && <Community me={me} ready={accountReady} openAccount={() => setAccountOpen(true)} planSummary={planSummary} />}
         </main>
 
         {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}

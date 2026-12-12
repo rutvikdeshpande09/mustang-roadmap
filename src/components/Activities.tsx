@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CLUBS, COMMITMENT_HINT, COMMUNITY, Club, Commitment, PATHWAYS, PATHWAY_ORDER, PathwayId } from "@/data/mhhsData";
-import { Profile, matchClubs, topPathways } from "@/lib/planner";
+import { PINNED_CLUB, Profile, matchClubs, topPathways } from "@/lib/planner";
 
 const TIMES: Commitment[] = ["Light", "Moderate", "Intensive"];
 
@@ -12,10 +12,10 @@ export default function Activities({ profile, goTo }: { profile: Profile | null;
   const [grade, setGrade] = useState<number | "all">("all");
   const [open, setOpen] = useState<string | null>(null);
 
-  const ranked = useMemo(() => (profile ? matchClubs(profile) : CLUBS.map((c) => ({ ...c, score: 0 }))), [profile]);
+  const ranked = useMemo(() => (profile ? matchClubs(profile) : [...CLUBS].sort((a, b) => Number(b.id === PINNED_CLUB) - Number(a.id === PINNED_CLUB)).map((c) => ({ ...c, score: c.id === PINNED_CLUB ? 100 : 0, why: c.id === PINNED_CLUB ? "Featured club: a great one to check out." : undefined }))), [profile]);
   const tops = profile ? topPathways(profile) : [];
-  const topIds = new Set(profile ? ranked.filter((c) => c.score >= 3).slice(0, 4).map((c) => c.id) : []);
-  const list = ranked.filter((c) =>
+  const topIds = new Set([PINNED_CLUB, ...(profile ? ranked.filter((c) => c.score >= 3).slice(0, 4).map((c) => c.id) : [])]);
+  const list = ranked.filter((c) => c.id === PINNED_CLUB ||
     (path === "all" || c.pathways.includes(path)) && (time === "all" || !c.commitment || c.commitment === time) && (grade === "all" || !c.grades || c.grades.includes(grade)));
   const community = COMMUNITY.filter((c) => path === "all" || c.pathways.includes(path));
 
@@ -54,7 +54,7 @@ export default function Activities({ profile, goTo }: { profile: Profile | null;
           {list.map((c) => <ClubCard key={c.id} club={c} top={topIds.has(c.id)} open={open === c.id} toggle={() => setOpen(open === c.id ? null : c.id)} />)}
         </AnimatePresence>
       </motion.ul>
-      {list.length === 0 && <p className="mt-10 text-slate2">Nothing matches all three filters. Try widening one — or start the club yourself in the Guide tab.</p>}
+      {list.length === 0 && <p className="mt-10 text-slate2">Nothing matches all three filters. Try widening one. Ask Leadership about starting a new club.</p>}
 
       <section className="mt-20" aria-labelledby="community">
         <div className="mb-5 flex items-end justify-between">

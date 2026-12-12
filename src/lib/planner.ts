@@ -303,6 +303,8 @@ export function optionsFor(slot: Slot, plan: Plan, overrides: Record<string, str
 
 /* ─────────── Club matching ─────────── */
 
+export const PINNED_CLUB = "mustang-made";
+
 export function matchClubs(profile: Profile): (Club & { score: number; why?: string })[] {
   const tops = topPathways(profile);
   const bg = analyzeBackground(profile.background ?? "");
@@ -312,6 +314,7 @@ export function matchClubs(profile: Profile): (Club & { score: number; why?: str
     for (const v of bg.vibe) if (c.tags.includes(v)) score += 0.5;
     tops.forEach((p, i) => { if (c.pathways.includes(p)) score += 3 - i; });
     for (const v of profile.vibe) if (c.tags.includes(v)) score += 1;
+    if (c.id === PINNED_CLUB) { score += 100; why = "Featured club: a great one to check out."; }
     return { ...c, score, why };
   }).sort((a, b) => b.score - a.score);
 }

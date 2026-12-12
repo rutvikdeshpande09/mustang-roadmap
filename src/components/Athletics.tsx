@@ -4,19 +4,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ATHLETICS_NOTE, SPORTS, Season } from "@/data/mhhsData";
 
 const SEASONS: Season[] = ["Fall", "Winter", "Spring"];
-type G = "All" | "Boys" | "Girls";
 
 export default function Athletics() {
   const [season, setSeason] = useState<Season>("Fall");
-  const [gender, setGender] = useState<G>("All");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
 
-  const matches = SPORTS.filter((s) => (gender === "All" || s.gender === gender) && s.sport.toLowerCase().includes(q.trim().toLowerCase()));
-  const shown = q.trim() ? matches : matches.filter((s) => s.season === season);
-  // merge boys/girls into one row per sport
+  const matches = SPORTS.filter((s) => s.sport.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = q.trim() ? matches : matches.filter((s) => s.seasons.includes(season));
   const rows = Array.from(new Set(shown.map((s) => s.sport))).map((sport) => ({ sport, teams: shown.filter((s) => s.sport === sport) }));
-  const count = (s: Season) => new Set(SPORTS.filter((x) => x.season === s && (gender === "All" || x.gender === gender)).map((x) => x.sport)).size;
+  const count = (s: Season) => SPORTS.filter((x) => x.seasons.includes(s)).length;
 
   return (
     <div>
@@ -33,8 +30,7 @@ export default function Athletics() {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Gender">
-          {(["All", "Boys", "Girls"] as G[]).map((g) => <button key={g} className="chip" aria-pressed={gender === g} onClick={() => setGender(g)}>{g}</button>)}
+        <div className="flex flex-wrap items-center gap-2">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a sport…" aria-label="Search sports" className="w-44 rounded-full border border-line bg-white px-4 py-2 text-[13px] outline-none focus:border-navy" />
         </div>
       </div>
@@ -48,8 +44,8 @@ export default function Athletics() {
                 <button onClick={() => setOpen(isOpen ? null : id)} aria-expanded={isOpen}
                   className="grid w-full grid-cols-[1fr_auto] items-center gap-4 py-5 text-left md:grid-cols-[1.2fr_1fr_1fr_auto]">
                   <span className="display text-[32px] leading-none text-navy md:text-[40px]">{sport}</span>
-                  <span className="hidden gap-1.5 md:flex">{teams.map((t) => <span key={t.gender} className="rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-slate2">{t.gender}</span>)}</span>
-                  <span className="hidden font-mono text-[11px] text-slate2 md:block">{q.trim() ? teams[0].season + " · " : ""}{teams[0].selection}</span>
+                  <span className="hidden gap-1.5 md:flex">{teams.filter((t) => t.gender !== "Everyone").map((t) => <span key={t.gender} className="rounded-full border border-line px-2.5 py-1 font-mono text-[11px] text-slate2">{t.gender} only</span>)}</span>
+                  <span className="hidden font-mono text-[11px] text-slate2 md:block">{q.trim() ? teams[0].seasons.join(" / ") + " · " : ""}{teams[0].selection}</span>
                   <span className="font-mono text-[18px] text-slate2" aria-hidden>{isOpen ? "–" : "+"}</span>
                 </button>
                 <AnimatePresence initial={false}>
@@ -58,7 +54,7 @@ export default function Athletics() {
                       <div className="grid gap-6 pb-6 md:grid-cols-2">
                         {teams.map((t) => (
                           <div key={t.gender} className="rounded-[10px] border border-line bg-card p-4">
-                            <p className="eyebrow">{t.gender} · {t.season}</p>
+                            <p className="eyebrow">{t.gender === "Everyone" ? "Open to everyone" : `${t.gender} only`} · {t.seasons.join(" / ")}</p>
                             <p className="mt-2 flex flex-wrap gap-1.5">{t.levels.map((l) => <span key={l} className="rounded-[3px] bg-goldsoft px-2 py-0.5 font-mono text-[11px] text-navy">{l}</span>)}</p>
                             <p className="mt-3 font-mono text-[11px] uppercase text-slate2">{t.selection === "Tryouts" ? "Tryouts / selection" : "Open roster — no cuts"}</p>
                             <p className="mt-1 text-[13.5px] leading-relaxed">{t.tip}</p>

@@ -43,7 +43,7 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
           <h2 className="display text-[32px] leading-none text-navy">{mode === "in" ? "Sign in" : "Create an account"}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full border border-line hover:border-ink"><X size={16} /></button>
         </div>
-        <p className="mt-2 text-[13px] leading-relaxed text-slate2">Save your plan across devices and join your class-year forum.</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-slate2">Save your plan so it follows you across devices.</p>
 
         <div className="mt-5 space-y-3">
           <label className="block text-[13px] font-medium">Email<input className={field} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
@@ -65,7 +65,7 @@ export default function AccountModal({ onClose }: { onClose: () => void }) {
           {mode === "in" ? "New here?" : "Already have an account?"}{" "}
           <button type="button" className="underline decoration-gold underline-offset-4 hover:text-ink" onClick={() => { setMode(mode === "in" ? "up" : "in"); setErr(""); setMsg(""); }}>{mode === "in" ? "Create an account" : "Sign in"}</button>
         </p>
-        <p className="mt-3 text-[11.5px] leading-relaxed text-slate2">Your email is only used to sign in. Forum posts show your nickname and class year only. Your saved plan is stored with your account.</p>
+        <p className="mt-3 text-[11.5px] leading-relaxed text-slate2">Your email is only used to sign in. Your saved plan is stored with your account.</p>
       </form>
     </div>
   );

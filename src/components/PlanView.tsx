@@ -249,8 +249,9 @@ function SlotCard({ slot, course, unmet, selected, onClick, kind, dim }: { slot:
       onMouseLeave={() => { x.set(0); y.set(0); }}
       whileTap={{ scale: 0.985 }}
       onClick={onClick} aria-label={`Grade ${slot.grade} ${slot.label}: ${course.name}. Open details`}
-      className={`relative block w-full rounded-[8px] border py-2.5 pl-3.5 pr-3 text-left transition-colors hover:border-ink ${selected ? "border-navy ring-1 ring-navy" : "border-line"}`}
+      className={`group relative block w-full rounded-[8px] border py-2.5 pl-3.5 pr-3 text-left transition-colors hover:border-ink ${selected ? "border-navy ring-1 ring-navy" : "border-line"}`}
     >
+      <span role="tooltip" className="no-print pointer-events-none absolute inset-x-0 bottom-full z-40 mb-1.5 hidden rounded-[8px] bg-navy px-3 py-2 text-[12px] font-normal leading-snug text-white shadow-lg group-hover:block group-focus-visible:block">{course.desc}</span>
       <span aria-hidden className="absolute inset-y-0 left-0 w-[5px] rounded-l-[8px]" style={{ background: cat.color, printColorAdjust: "exact" }} />
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-slate2">

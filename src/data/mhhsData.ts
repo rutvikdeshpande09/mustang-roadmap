@@ -564,15 +564,15 @@ export const COMMUNITY: { title: string; pathways: PathwayId[]; desc: string }[]
 
 export type Season = "Fall" | "Winter" | "Spring";
 export interface SportTeam {
-  sport: string; gender: "Boys" | "Girls"; season: Season;
+  sport: string; gender: "Boys" | "Girls" | "Everyone"; season: Season; /** every season the sport runs (some teams run in different seasons) */ seasons: Season[];
   levels: ("Varsity" | "JV" | "Frosh")[]; selection: "Tryouts" | "Open roster"; tip: string;
 }
 const V3: SportTeam["levels"] = ["Varsity", "JV", "Frosh"];
 const V2: SportTeam["levels"] = ["Varsity", "JV"];
 const t = (sport: string, gender: SportTeam["gender"], season: Season, levels: SportTeam["levels"], selection: SportTeam["selection"], tip: string): SportTeam =>
-  ({ sport, gender, season, levels, selection, tip });
+  ({ sport, gender, season, seasons: [season], levels, selection, tip });
 
-export const SPORTS: SportTeam[] = [
+const RAW_SPORTS: SportTeam[] = [
   // Fall
   t("Football", "Boys", "Fall", V3, "Tryouts", "Summer conditioning and the first week of practice decide positions — show up fit, learn the playbook fast."),
   t("Flag Football", "Girls", "Fall", V2, "Tryouts", "Work on route running, catching and flag-pulling footwork; speed and awareness matter more than size."),
@@ -604,8 +604,21 @@ export const SPORTS: SportTeam[] = [
   t("Water Polo", "Girls", "Spring", V3, "Tryouts", "Strong swimming endurance and eggbeater kick are the fastest route onto the roster."),
 ];
 
+/** One entry per sport. Only Football (boys) and Flag Football (girls) are listed by gender; everything else is open to everyone. */
+export const SPORTS: SportTeam[] = Array.from(new Set(RAW_SPORTS.map((x) => x.sport))).map((sport) => {
+  const group = RAW_SPORTS.filter((x) => x.sport === sport);
+  const first = group[0];
+  const seasons = Array.from(new Set(group.map((x) => x.season)));
+  const levels = (["Varsity", "JV", "Frosh"] as const).filter((l) => group.some((x) => x.levels.includes(l)));
+  return {
+    ...first, seasons, levels: [...levels],
+    gender: sport === "Football" ? "Boys" : sport === "Flag Football" ? "Girls" : "Everyone",
+    selection: group.some((x) => x.selection === "Tryouts") ? "Tryouts" : "Open roster",
+  };
+});
+
 export const ATHLETICS_NOTE =
-  "Seasons follow typical CIF Sac-Joaquin Section placement and levels depend on turnout each year. Confirm the current schedule with the MHHS Athletics office. To compete you'll generally need a current sports physical, ASB card, emergency forms and to meet CIF/district grade and attendance standards.";
+  "Seasons follow typical CIF Sac-Joaquin Section placement, and levels depend on turnout each year. A few sports (like tennis, golf, volleyball and water polo) can run in different seasons for different teams. Confirm the current schedule with the MHHS Athletics office. To compete you'll generally need a current sports physical, ASB card, emergency forms and to meet CIF/district grade and attendance standards.";
 
 /* ───────────────────────────── Club-founding guide ───────────────────────────── */
 
