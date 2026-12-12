@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Copy, Printer, X } from "lucide-react";
+import Logo from "./Logo";
 import { Grade, PATHWAYS, SCHEDULE_RULES } from "@/data/mhhsData";
 import { Plan, PlanKind, Profile, analyze, gradeStats, planAsText, resolved, sumCredits } from "@/lib/planner";
 
@@ -38,7 +39,8 @@ export default function PrintModal({ plans, overrides, profile, onClose }: { pla
         </div>
 
         <div className="p-8 text-ink">
-          <header className="border-b-2 border-ink pb-4">
+          <header className="border-b-2 border-royal pb-4">
+            <div className="mb-2 flex items-center gap-2"><Logo size={30} /><span className="font-mono text-[10px] uppercase tracking-[0.14em] text-royal">Go Mustangs</span></div>
             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate2">Mountain House High School · Counselor meeting summary</p>
             <h1 className="display mt-1 text-[34px] leading-none text-navy">Mustang Roadmap — 4-Year Plan</h1>
             <div className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-[13px]">

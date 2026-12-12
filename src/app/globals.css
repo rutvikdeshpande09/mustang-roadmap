@@ -9,7 +9,7 @@ body {
   font-feature-settings: "ss01", "cv11";
 }
 ::selection { background: #C59B27; color: #0F2342; }
-:focus-visible { outline: 2px solid #0F2342; outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; border-radius: 4px; }
 
 .hair { border: 1px solid #E5E2DC; }
 .eyebrow { @apply font-mono text-[11px] uppercase tracking-[0.14em] text-slate2; }

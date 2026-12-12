@@ -5,7 +5,7 @@ const config: Config = {
     extend: {
       colors: {
         paper: "#F9F8F6", card: "#FFFFFF", line: "#E5E2DC", ink: "#141413",
-        slate2: "#5C5A55", navy: "#0F2342", gold: "#C59B27", goldsoft: "#F4EBD0",
+        slate2: "#5C5A55", navy: "#0F2342", royal: "#1D4ED8", gold: "#C59B27", goldsoft: "#F4EBD0",
         warn: "#A33A1F",
       },
       fontFamily: {

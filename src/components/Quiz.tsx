@@ -50,7 +50,7 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
       <div className="mb-12 flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={QUIZ.length} aria-valuenow={i + 1}>
         {QUIZ.map((q, n) => (
           <div key={q.id} className="relative h-[3px] flex-1 overflow-hidden bg-line">
-            <motion.div className="absolute inset-0 origin-left bg-navy" initial={false} animate={{ scaleX: n <= i ? 1 : 0 }} transition={{ type: "spring", stiffness: 260, damping: 32 }} />
+            <motion.div className="absolute inset-0 origin-left bg-royal" initial={false} animate={{ scaleX: n <= i ? 1 : 0 }} transition={{ type: "spring", stiffness: 260, damping: 32 }} />
           </div>
         ))}
       </div>

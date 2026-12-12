@@ -215,7 +215,7 @@ function Ledger({ plan, overrides, title }: { plan: Plan; overrides: Record<stri
         <span className="display text-[64px] leading-none text-navy"><Count value={a.total} /></span>
         <span className="font-mono text-[13px] text-slate2">/ {SCHEDULE_RULES.totalCredits} credits</span>
       </div>
-      <div className="mt-3 h-[3px] w-full bg-line"><motion.div className="h-full bg-gold" initial={false} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 160, damping: 26 }} /></div>
+      <div className="mt-3 h-[3px] w-full bg-line"><motion.div className="h-full bg-royal" initial={false} animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 160, damping: 26 }} /></div>
       <p className={`mt-2 text-[12px] ${a.gradOK ? "text-navy" : "text-warn"}`}>{a.gradOK ? "On track to graduate." : "Graduation requirements not fully covered yet."}</p>
 
       <h3 className="eyebrow mt-6 mb-2">Graduation</h3>

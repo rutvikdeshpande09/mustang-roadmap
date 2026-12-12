@@ -10,6 +10,7 @@ import Activities from "./Activities";
 import Athletics from "./Athletics";
 import ClubGuide from "./ClubGuide";
 import Advisor from "./Advisor";
+import Logo from "./Logo";
 
 const TABS = [
   { id: "planner", label: "4-Year Planner", short: "Planner", icon: Compass, no: "01" },
@@ -30,11 +31,12 @@ export default function Shell() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="no-print min-h-screen">
-        <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-sm">
+        <header className="sticky top-0 z-30 border-b border-line border-t-[4px] border-t-royal bg-paper/95 backdrop-blur-sm">
           <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-6 px-5 py-3 md:px-8">
-            <button onClick={() => go("planner")} className="flex items-baseline gap-2 text-left" aria-label="Mustang Roadmap home">
+            <button onClick={() => go("planner")} className="flex items-center gap-3 text-left" aria-label="Mustang Roadmap home">
+              <Logo size={34} />
               <span className="display text-[26px] leading-none text-navy">Mustang Roadmap</span>
-              <span className="eyebrow hidden sm:inline">Mountain House High School</span>
+              <span className="eyebrow hidden self-end sm:inline">Mountain House High School</span>
             </button>
             <nav aria-label="Primary" className="flex gap-1">
               {TABS.map((t) => {

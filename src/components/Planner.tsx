@@ -53,7 +53,7 @@ function Intro({ onStart }: { onStart: () => void }) {
         </div>
 
         <div className="lg:col-span-5 lg:pt-6">
-          <div className="border-t-2 border-ink">
+          <div className="border-t-[3px] border-royal">
             {facts.map(([n, t], i) => (
               <motion.div key={n} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + i * 0.07 }}
                 className="grid grid-cols-[130px_1fr] items-baseline gap-4 border-b border-line py-5">
