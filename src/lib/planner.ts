@@ -1,3 +1,4 @@
+import { analyzeBackground } from "./insights";
 import {
   AG_AREAS, AGArea, COURSES, Course, Dept, GRAD_REQS, Grade, PATHWAYS, PATHWAY_ORDER,
   PathwayId, QUIZ, SCHEDULE_RULES, CLUBS, Club,
@@ -10,10 +11,10 @@ export type SlotCat =
 
 export interface Profile {
   subjects: string[]; careers: string[]; math: string; workload: string;
-  language: string; creative: string; vibe: string[];
+  language: string; languageOther?: string; background?: string; creative: string; vibe: string[];
 }
 export const EMPTY_PROFILE: Profile = {
-  subjects: [], careers: [], math: "m1", workload: "steady", language: "spanish", creative: "art", vibe: [],
+  subjects: [], careers: [], math: "m1", workload: "steady", language: "spanish", languageOther: "", background: "", creative: "art", vibe: [],
 };
 
 export interface Slot {
@@ -38,6 +39,7 @@ export function scorePathways(p: Profile): { id: PathwayId; score: number }[] {
       for (const [k, v] of Object.entries(o.weights ?? {})) score[k] += v as number;
     }
   }
+  for (const [k, v] of Object.entries(analyzeBackground(p.background ?? "").pathways)) score[k] += v as number;
   return PATHWAY_ORDER.map((id) => ({ id, score: score[id] }))
     .sort((a, b) => b.score - a.score || PATHWAY_ORDER.indexOf(a.id) - PATHWAY_ORDER.indexOf(b.id));
 }
@@ -87,7 +89,7 @@ export function buildPlan(kind: PlanKind, profile: Profile, pathwayId: PathwayId
   const seven = rigor && profile.workload !== "light";
   const template = seven ? T7 : T6;
   const math = mathSeq(profile.math, kind);
-  const lang = profile.language;
+  const lang = profile.language === "other" ? "xlang" : profile.language;
   const variant = ["band", "choir", "orch", "theater", "dance"].includes(profile.creative) ? profile.creative : "theater";
 
   // science: sequential picks for the 3rd/4th year
@@ -257,13 +259,16 @@ export function optionsFor(slot: Slot, plan: Plan, overrides: Record<string, str
 
 /* ─────────── Club matching ─────────── */
 
-export function matchClubs(profile: Profile): (Club & { score: number })[] {
+export function matchClubs(profile: Profile): (Club & { score: number; why?: string })[] {
   const tops = topPathways(profile);
+  const bg = analyzeBackground(profile.background ?? "");
   return CLUBS.map((c) => {
-    let score = 0;
+    let score = 0; let why: string | undefined;
+    if (bg.clubs[c.id]) { score += 3; why = bg.clubs[c.id]; }
+    for (const v of bg.vibe) if (c.tags.includes(v)) score += 0.5;
     tops.forEach((p, i) => { if (c.pathways.includes(p)) score += 3 - i; });
     for (const v of profile.vibe) if (c.tags.includes(v)) score += 1;
-    return { ...c, score };
+    return { ...c, score, why };
   }).sort((a, b) => b.score - a.score);
 }
 

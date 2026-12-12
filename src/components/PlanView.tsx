@@ -8,6 +8,7 @@ import {
   sumCredits, topPathways,
 } from "@/lib/planner";
 import PrintModal from "./PrintModal";
+import { analyzeBackground } from "@/lib/insights";
 
 type View = PlanKind | "compare";
 const GRADES: Grade[] = [9, 10, 11, 12];
@@ -97,6 +98,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
             : kinds.map((k) => (
               <PlanGrid key={k} plan={plans[k]} overrides={overrides} profile={profile} onSelect={(id) => setSelected({ kind: k, slotId: id })} selectedId={selected?.kind === k ? selected.slotId : null} />
             ))}
+          <InsightsPanel profile={profile} />
           <ClubTeaser active={active} goTo={goTo} />
         </div>
         <aside className="space-y-8 xl:sticky xl:top-24 xl:self-start">
@@ -280,6 +282,28 @@ function CompareTable({ plans, overrides }: { plans: Record<PlanKind, Plan>; ove
         );
       })}
     </div>
+  );
+}
+
+function InsightsPanel({ profile }: { profile: Profile }) {
+  const ins = analyzeBackground(profile.background ?? "");
+  const ask = (p: string) => window.dispatchEvent(new CustomEvent("advisor:open", { detail: p }));
+  const lang = profile.language === "other" ? profile.languageOther?.trim() : "";
+  return (
+    <section aria-labelledby="read" className="rounded-[14px] border border-line bg-card p-6">
+      <p className="eyebrow">Advisor&apos;s read</p>
+      <h2 id="read" className="display mt-2 text-[32px] leading-tight text-navy">How your answers shaped this plan</h2>
+      {ins.bullets.length === 0 && !lang && <p className="mt-3 text-[14px] text-slate2">Add what you already do or have achieved (retake the quiz) and it will appear here, shaping your pathway ranking, clubs and tips.</p>}
+      <ul className="mt-4 space-y-2 text-[14px] leading-relaxed">
+        {ins.bullets.map((b) => <li key={b} className="flex gap-2"><span aria-hidden className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-gold" />{b}</li>)}
+        {lang && <li className="flex gap-2"><span aria-hidden className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-gold" />You chose {lang} as your world language: it&apos;s planned as a 3-year sequence. Ask your counselor whether MHHS offers it or how a proficiency assessment or online option could count for UC/CSU.</li>}
+        {ins.tips.map((t) => <li key={t} className="flex gap-2 text-slate2"><span aria-hidden className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-line" />{t}</li>)}
+      </ul>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button className="btn-navy" onClick={() => ask("Review my plan and my background. What would you change, and which clubs should I prioritize?")}>Get an AI review of my plan</button>
+        <button className="btn-ghost" onClick={() => ask("Based on what I already do, how could I stand out in my pathway?")}>How do I stand out?</button>
+      </div>
+    </section>
   );
 }
 

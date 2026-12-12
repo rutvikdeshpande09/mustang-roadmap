@@ -10,6 +10,8 @@ type Answers = Record<string, string[]>;
 export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p: Profile) => void; onCancel: () => void; initial: Profile | null }) {
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
+  const [other, setOther] = useState(initial?.languageOther ?? "");
+  const [bg, setBg] = useState(initial?.background ?? "");
   const [a, setA] = useState<Answers>(() => {
     const p = initial ?? EMPTY_PROFILE;
     return {
@@ -20,7 +22,8 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
   const step = QUIZ[i];
   const chosen = a[step.id] ?? [];
   const last = i === QUIZ.length - 1;
-  const canNext = chosen.length > 0 || step.id === "subjects" || step.id === "careers" || step.id === "vibe";
+  const needsOther = step.otherId && chosen.includes(step.otherId) && other.trim().length < 2;
+  const canNext = !needsOther && (chosen.length > 0 || step.text || step.id === "subjects" || step.id === "careers" || step.id === "vibe");
 
   const toggle = (id: string) => {
     setA((prev) => {
@@ -34,7 +37,7 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
   const go = (d: number) => { setDir(d); setI((n) => n + d); };
   const finish = () => onComplete({
     subjects: a.subjects, careers: a.careers, math: a.math[0], workload: a.workload[0],
-    language: a.language[0], creative: a.creative[0], vibe: a.vibe,
+    language: a.language[0], languageOther: other.trim().slice(0, 40), background: bg.trim().slice(0, 1200), creative: a.creative[0], vibe: a.vibe,
   });
 
   return (
@@ -61,6 +64,23 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
           <h2 id="quiz-title" className="display max-w-[16ch] text-[44px] leading-[1.02] text-navy md:text-[68px]">{step.title}</h2>
           <p className="mt-4 text-[15px] text-slate2">{step.hint}{step.multi && <span className="ml-2 font-mono text-[12px]">{chosen.length}/{step.max}</span>}</p>
 
+          {step.otherId && chosen.includes(step.otherId) && (
+            <div className="mt-6">
+              <label htmlFor="lang-other" className="eyebrow">Which language?</label>
+              <input id="lang-other" value={other} onChange={(e) => setOther(e.target.value.slice(0, 40))} placeholder="e.g. Punjabi"
+                className="mt-2 block w-full max-w-[420px] rounded-[10px] border border-navy bg-white px-4 py-3 text-[15px] outline-none" />
+              <p className="mt-2 max-w-[60ch] text-[12.5px] text-slate2">We&apos;ll plan a 3-year slot for it. Ask your counselor whether MHHS offers it or whether a proficiency assessment or online option can count.</p>
+            </div>
+          )}
+          {step.text && (
+            <div className="mt-8">
+              <label htmlFor="bg" className="sr-only">What you already do or have achieved</label>
+              <textarea id="bg" value={bg} onChange={(e) => setBg(e.target.value.slice(0, 1200))} rows={7}
+                placeholder="e.g. I play violin and compete in math club, volunteered at a food bank, built a Scratch game, captain of my 8th grade soccer team…"
+                className="block w-full rounded-[10px] border border-line bg-white p-4 text-[15px] leading-relaxed outline-none focus:border-navy" />
+              <p className="mt-2 flex justify-between font-mono text-[11px] text-slate2"><span>Don&apos;t include your full name, address or phone number.</span><span>{bg.length}/1200</span></p>
+            </div>
+          )}
           <motion.div
             className={`mt-9 grid gap-3 ${step.options.length > 4 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-3"}`}
             initial="hide" animate="show" variants={{ show: { transition: { staggerChildren: 0.04 } } }}
@@ -92,7 +112,7 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
         <button onClick={() => go(-1)} disabled={i === 0} className="btn-ghost disabled:invisible"><ArrowLeft size={16} /> Back</button>
         {last
           ? <button onClick={finish} className="btn-navy">Build my plans <ArrowRight size={16} /></button>
-          : <button onClick={() => go(1)} disabled={!canNext} className="btn-navy disabled:opacity-40">{chosen.length === 0 && step.multi ? "Skip" : "Continue"} <ArrowRight size={16} /></button>}
+          : <button onClick={() => go(1)} disabled={!canNext} className="btn-navy disabled:opacity-40">{(step.text ? !bg.trim() : step.multi && chosen.length === 0) ? "Skip" : "Continue"} <ArrowRight size={16} /></button>}
       </div>
     </section>
   );

@@ -81,7 +81,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   return <button className="chip" aria-pressed={on} onClick={onClick}>{children}</button>;
 }
 
-function ClubCard({ club, top, open, toggle }: { club: Club; top: boolean; open: boolean; toggle: () => void }) {
+function ClubCard({ club, top, open, toggle }: { club: Club & { why?: string }; top: boolean; open: boolean; toggle: () => void }) {
   return (
     <motion.li layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ type: "spring", stiffness: 380, damping: 36 }}
       className={`rounded-[12px] border bg-card ${top ? "border-gold" : "border-line"}`}>
@@ -92,6 +92,7 @@ function ClubCard({ club, top, open, toggle }: { club: Club; top: boolean; open:
         </div>
         <h3 className="display mt-2 text-[26px] leading-[1.1] text-navy">{club.name}</h3>
         <p className="mt-2 text-[14px] leading-relaxed text-slate2">{club.blurb}</p>
+        {club.why && <p className="mt-2 text-[12.5px] font-medium text-[#8a6a10]">{club.why}</p>}
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-slate2">
           <span>{club.commitment} · {COMMITMENT_HINT[club.commitment]}</span>
           <span>Grades {club.grades.length === 4 ? "9–12" : club.grades.join(", ")}</span>

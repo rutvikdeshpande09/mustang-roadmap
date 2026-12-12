@@ -182,14 +182,16 @@ const core: Course[] = [
 ];
 
 /* World languages — generated per language */
-const LANGS: Record<string, string> = { spanish: "Spanish", french: "French" };
+const LANGS: Record<string, string> = { spanish: "Spanish", french: "French", xlang: "Other World Language" };
+const XNOTE = "Ask your counselor whether MHHS offers this language. Options may include Mustang Online, community college, or a language proficiency assessment — confirm what UC/CSU will accept.";
 const langCourses: Course[] = Object.entries(LANGS).flatMap(([id, label]) => [
   mk(`${id}1`, `${label} 1`, "language", [9, 10, 11, 12], `Beginning ${label}: speaking, listening, reading and writing.`, { verified: false }),
   mk(`${id}2`, `${label} 2`, "language", [10, 11, 12], `Continuing ${label} with expanded grammar and conversation.`, { pre: [`${id}1`], preText: `${label} 1`, verified: false }),
   mk(`${id}3`, `${label} 3`, "language", [11, 12], `Intermediate ${label}. A 3rd year is recommended for UC.`, { up: `${id}3h`, pre: [`${id}2`], preText: `${label} 2`, verified: false }),
   mk(`${id}3h`, `${label} 3 Honors`, "language", [11, 12], `Accelerated intermediate ${label}.`, { w: "honors", pre: [`${id}2`], preText: `${label} 2`, verified: false }),
   mk(`${id}4`, `AP ${label} Language & Culture`, "language", [12], `College-level ${label}. AP exam in May.`, { w: "ap", pre: [`${id}3`, `${id}3h`], preText: `${label} 3`, verified: false }),
-]);
+]).filter((c) => c.id !== "xlang4")
+  .map((c) => (c.id.startsWith("xlang") ? { ...c, note: XNOTE } : c));
 
 /* Performing arts — five disciplines × four levels */
 export const PERFORMING_VARIANTS: Record<string, string> = {
@@ -319,8 +321,10 @@ export interface QuizOption {
   weights?: Partial<Record<PathwayId, number>>;
 }
 export interface QuizStep {
-  id: "subjects" | "careers" | "math" | "workload" | "language" | "creative" | "vibe";
+  id: "subjects" | "careers" | "math" | "workload" | "language" | "background" | "creative" | "vibe";
   title: string; hint: string; multi: boolean; max?: number; options: QuizOption[];
+  /** option id that reveals a free-text box */ otherId?: string;
+  /** free-text step */ text?: boolean;
 }
 
 export const QUIZ: QuizStep[] = [
@@ -377,7 +381,14 @@ export const QUIZ: QuizStep[] = [
     options: [
       { id: "spanish", label: "Spanish" },
       { id: "french", label: "French" },
+      { id: "other", label: "Another language", sub: "Type it below — e.g. Punjabi, Hindi, Mandarin, Tagalog." },
     ],
+    otherId: "other",
+  },
+  {
+    id: "background", multi: false, text: true, options: [],
+    title: "What do you already do or have achieved?",
+    hint: "Clubs, sports, hobbies, awards, projects, volunteering, jobs, instruments, languages you speak — anything. This shapes your clubs, pathway ranking and advice. Skip if you like.",
   },
   {
     id: "creative", multi: false,

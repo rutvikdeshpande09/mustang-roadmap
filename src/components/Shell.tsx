@@ -9,6 +9,7 @@ import Planner from "./Planner";
 import Activities from "./Activities";
 import Athletics from "./Athletics";
 import ClubGuide from "./ClubGuide";
+import Advisor from "./Advisor";
 
 const TABS = [
   { id: "planner", label: "4-Year Planner", short: "Planner", icon: Compass, no: "01" },
@@ -61,13 +62,15 @@ export default function Shell() {
           {tab === "guide" && <ClubGuide profile={profile} pathway={pathway} />}
         </main>
 
+        <Advisor profile={profile} overrides={overrides} pathway={pathway} />
+
         <footer className="border-t border-line">
           <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[12px] leading-relaxed text-slate2 md:px-8">
             <p>
               Planning aid only — not an official MHHS or LUSD document. Always confirm courses, prerequisites and graduation status with your counselor and in Aeries.
               Course titles beyond the published pathway sequences are representative and may differ from the current Course Catalog.
             </p>
-            <p className="font-mono text-[11px]">Your quiz answers and plan stay on this device (browser storage). Nothing is sent anywhere.</p>
+            <p className="font-mono text-[11px]">Your quiz answers and plan are saved only in this browser. They leave your device only if you ask the AI advisor, which sends your question, answers and plan to an AI service.</p>
           </div>
         </footer>
       </div>
