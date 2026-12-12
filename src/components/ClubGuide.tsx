@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Check, Copy } from "lucide-react";
-import { CLUB_STEPS, CONSTITUTION_TEMPLATE, Grade, PATHWAYS, PATHWAY_ORDER, PLAYBOOKS, PathwayId } from "@/data/mhhsData";
+import { CLUB_STEPS, CONSTITUTION_TEMPLATE, SERVICE_HOURS_NOTES, Grade, PATHWAYS, PATHWAY_ORDER, PLAYBOOKS, PathwayId } from "@/data/mhhsData";
 import { Profile, topPathways } from "@/lib/planner";
 import { useStored } from "@/lib/useStored";
 
@@ -26,7 +26,7 @@ export default function ClubGuide({ profile, pathway }: { profile: Profile | nul
           <p className="eyebrow">Your progress</p>
           <p className="display mt-2 text-[64px] leading-none text-navy">{n}<span className="text-[24px] text-slate2"> / {total}</span></p>
           <div className="mt-3 h-[3px] bg-line"><motion.div className="h-full bg-gold" animate={{ width: `${(n / total) * 100}%` }} /></div>
-          <p className="mt-4 text-[12.5px] leading-relaxed text-slate2">Based on the MHHS ASB Club Handbook process. Forms and deadlines change yearly — get the current versions from ASB Leadership.</p>
+          <p className="mt-4 text-[12.5px] leading-relaxed text-slate2">Based on the MHHS Club Handbook. Forms and deadlines change yearly — get the current versions from ASB Leadership.</p>
         </aside>
 
         <ol className="border-t-2 border-ink">
@@ -50,7 +50,7 @@ export default function ClubGuide({ profile, pathway }: { profile: Profile | nul
                     );
                   })}
                 </ul>
-                {i === 2 && (
+                {i === 3 && (
                   <div className="mt-5 rounded-[10px] border border-line bg-card p-4">
                     <div className="mb-2 flex items-center justify-between"><span className="eyebrow">One-page constitution starter</span>
                       <button onClick={copy} className="btn-ghost !px-3 !py-1.5 text-[12px]"><Copy size={12} /> {copied ? "Copied" : "Copy"}</button></div>
@@ -63,7 +63,15 @@ export default function ClubGuide({ profile, pathway }: { profile: Profile | nul
         </ol>
       </div>
 
-      <section className="mt-24" aria-labelledby="exp">
+      <section className="mt-20 rounded-[12px] border border-line bg-card p-6" aria-labelledby="svc">
+        <h2 id="svc" className="display text-[30px] leading-tight text-navy">Service hours: what counts</h2>
+        <ul className="mt-3 space-y-2 text-[14px] leading-snug">
+          {SERVICE_HOURS_NOTES.map((x) => <li key={x} className="flex gap-2"><span aria-hidden className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-gold" />{x}</li>)}
+        </ul>
+        <p className="mt-3 text-[12.5px] text-slate2">Summarized from the school's guidelines; ask your counselor or advisor to confirm before you log hours.</p>
+      </section>
+
+      <section className="mt-20" aria-labelledby="exp">
         <h2 id="exp" className="display text-[44px] leading-none text-navy md:text-[64px]">Gain real experience</h2>
         <p className="mt-3 max-w-[60ch] text-[15px] text-slate2">Underclassmen can start building a track record now. Pick a pathway.</p>
         <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Pathway">

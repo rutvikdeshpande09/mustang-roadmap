@@ -16,7 +16,7 @@ export default function Activities({ profile, goTo }: { profile: Profile | null;
   const tops = profile ? topPathways(profile) : [];
   const topIds = new Set(profile ? ranked.filter((c) => c.score >= 3).slice(0, 4).map((c) => c.id) : []);
   const list = ranked.filter((c) =>
-    (path === "all" || c.pathways.includes(path)) && (time === "all" || c.commitment === time) && (grade === "all" || c.grades.includes(grade)));
+    (path === "all" || c.pathways.includes(path)) && (time === "all" || !c.commitment || c.commitment === time) && (grade === "all" || !c.grades || c.grades.includes(grade)));
   const community = COMMUNITY.filter((c) => path === "all" || c.pathways.includes(path));
 
   return (
@@ -91,20 +91,21 @@ function ClubCard({ club, top, open, toggle }: { club: Club & { why?: string }; 
           {top && <span className="rounded-[3px] bg-gold px-1.5 py-[2px] font-mono text-[10px] font-semibold uppercase text-navy">Matches you</span>}
         </div>
         <h3 className="display mt-2 text-[26px] leading-[1.1] text-navy">{club.name}</h3>
-        <p className="mt-2 text-[14px] leading-relaxed text-slate2">{club.blurb}</p>
+        {club.blurb && <p className="mt-2 text-[14px] leading-relaxed text-slate2">{club.blurb}</p>}
+        {club.advisor && <p className="mt-2 text-[12.5px] text-slate2">Advisor: {club.advisor}</p>}
         {club.why && <p className="mt-2 text-[12.5px] font-medium text-[#8a6a10]">{club.why}</p>}
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-slate2">
-          <span>{club.commitment} · {COMMITMENT_HINT[club.commitment]}</span>
-          <span>Grades {club.grades.length === 4 ? "9–12" : club.grades.join(", ")}</span>
+          {club.commitment && <span>{club.commitment} · {COMMITMENT_HINT[club.commitment]}</span>}
+          <span>{club.grades ? `Grades ${club.grades.length === 4 ? "9–12" : club.grades.join(", ")}` : "Open to all grades"}</span>
         </div>
       </button>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
             <dl className="space-y-3 border-t border-line p-5 text-[13.5px] leading-relaxed">
-              <div><dt className="eyebrow">What you gain</dt><dd className="mt-1">{club.gain}</dd></div>
+              {club.gain && <div><dt className="eyebrow">What you gain</dt><dd className="mt-1">{club.gain}</dd></div>}
               <div><dt className="eyebrow">How to join</dt><dd className="mt-1">{club.join}</dd></div>
-              <div><dt className="eyebrow">Pathways</dt><dd className="mt-1">{club.pathways.map((p) => PATHWAYS[p].name).join(" · ")}</dd></div>
+              {club.pathways.length > 0 && <div><dt className="eyebrow">Related pathways</dt><dd className="mt-1">{club.pathways.map((p) => PATHWAYS[p].name).join(" · ")}</dd></div>}
             </dl>
           </motion.div>
         )}

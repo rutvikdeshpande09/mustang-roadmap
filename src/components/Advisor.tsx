@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Send, Sparkles, X } from "lucide-react";
-import { Profile } from "@/lib/planner";
+import { ImportedPlan, Profile } from "@/lib/planner";
 import { PathwayId } from "@/data/mhhsData";
 import { buildContext } from "@/lib/advisorContext";
 import { localAnswer } from "@/lib/localAnswer";
@@ -15,7 +15,7 @@ const SUGGEST = [
   "Is my schedule too heavy?",
 ];
 
-export default function Advisor({ profile, overrides, pathway }: { profile: Profile | null; overrides: Record<string, string>; pathway: PathwayId | null }) {
+export default function Advisor({ profile, overrides, pathway, imported }: { profile: Profile | null; overrides: Record<string, string>; pathway: PathwayId | null; imported: ImportedPlan | null }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -29,7 +29,7 @@ export default function Advisor({ profile, overrides, pathway }: { profile: Prof
     setMsgs(next); setInput(""); setBusy(true);
     try {
       const r = await fetch("/api/advisor", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next, context: buildContext(profile, overrides, pathway) }) });
+        body: JSON.stringify({ messages: next, context: buildContext(profile, overrides, pathway, imported) }) });
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json();
       setOffline("");

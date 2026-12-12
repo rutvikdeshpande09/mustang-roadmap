@@ -4,29 +4,39 @@ import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { GRAD_REQS, PATHWAYS, SCHEDULE_RULES } from "@/data/mhhsData";
 import { PathwayId } from "@/data/mhhsData";
-import { Profile, scorePathways } from "@/lib/planner";
+import { EMPTY_PROFILE, ImportedPlan, Profile, guessPathway, scorePathways } from "@/lib/planner";
 import Quiz from "./Quiz";
 import PlanView from "./PlanView";
+import ImportPlan from "./ImportPlan";
 
 interface Props {
   profile: Profile | null; setProfile: (p: Profile | null) => void;
   overrides: Record<string, string>; setOverrides: (v: Record<string, string> | ((p: Record<string, string>) => Record<string, string>)) => void;
   pathway: PathwayId | null; setPathway: (p: PathwayId | null) => void; goTo: (t: "activities") => void;
+  imported: ImportedPlan | null; setImported: (v: ImportedPlan | null) => void;
 }
 
-export default function Planner({ profile, setProfile, overrides, setOverrides, pathway, setPathway, goTo }: Props) {
-  const [mode, setMode] = useState<"auto" | "quiz" | "results">("auto");
+export default function Planner({ profile, setProfile, overrides, setOverrides, pathway, setPathway, goTo, imported, setImported }: Props) {
+  const [mode, setMode] = useState<"auto" | "quiz" | "results" | "import">("auto");
 
+  if (mode === "import")
+    return <ImportPlan onCancel={() => setMode("auto")} onBuild={(rows) => {
+      setImported(rows);
+      setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith("mine:"))));
+      if (!profile) { setProfile(EMPTY_PROFILE); const g = guessPathway(rows); if (g) setPathway(g); }
+      setMode("auto");
+      window.scrollTo({ top: 0 });
+    }} />;
   if (mode === "quiz")
     return <Quiz initial={profile} onCancel={() => setMode("auto")} onComplete={(p) => { setProfile(p); setOverrides({}); setPathway(null); setMode("results"); }} />;
   if (mode === "results" && profile) return <Results profile={profile} onContinue={() => setMode("auto")} />;
-  if (profile) return <PlanView profile={profile} overrides={overrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} goTo={goTo} onRetake={() => setMode("quiz")} />;
-  return <Intro onStart={() => setMode("quiz")} />;
+  if (profile) return <PlanView profile={profile} overrides={overrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} goTo={goTo} onRetake={() => setMode("quiz")} imported={imported} onImport={() => setMode("import")} onClearImported={() => { setImported(null); setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith("mine:")))); }} />;
+  return <Intro onStart={() => setMode("quiz")} onImport={() => setMode("import")} />;
 }
 
 /* ───────────────────────── Intro ───────────────────────── */
 
-function Intro({ onStart }: { onStart: () => void }) {
+function Intro({ onStart, onImport }: { onStart: () => void; onImport: () => void }) {
   const facts: [string, string][] = [
     ["230", "credits to graduate"],
     ["6 + Flex", "classes a day · 7th optional"],
@@ -48,6 +58,7 @@ function Intro({ onStart }: { onStart: () => void }) {
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <button className="btn-navy text-[15px]" onClick={onStart}>Start the quiz <ArrowRight size={16} /></button>
+            <button className="btn-ghost text-[15px]" onClick={onImport}>I already have a plan: upload it</button>
             <span className="eyebrow">About 2 minutes · No account</span>
           </div>
         </div>

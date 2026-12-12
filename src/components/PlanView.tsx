@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useSpring, useTransform } from "framer-motion";
-import { AlertTriangle, Check, Circle, Minus, Printer, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Check, Circle, ImagePlus, Minus, Printer, RotateCcw, Sparkles, X } from "lucide-react";
 import { AG_AREAS, AGArea, CATS, CAT_ORDER, CatKey, COURSES, Course, DEPT_LABEL, Dept, Grade, PATHWAYS, PATHWAY_ORDER, PERFORMING_VARIANTS, PathwayId, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import {
-  Plan, PlanKind, Profile, Slot, analyze, applyEdits, buildPlan, courseOf, encodeCustom, gradeStats, nextAddedId, optionsFor, priorCourseIds, prereqMet, resolved,
+  ImportedPlan, Plan, PlanKind, Profile, Slot, analyze, applyEdits, buildImported, buildPlan, courseOf, encodeCustom, gradeStats, nextAddedId, optionsFor, priorCourseIds, prereqMet, resolved,
   sumCredits, topPathways,
 } from "@/lib/planner";
 import PrintModal from "./PrintModal";
@@ -12,18 +12,24 @@ import { analyzeBackground } from "@/lib/insights";
 
 type View = PlanKind | "compare";
 const GRADES: Grade[] = [9, 10, 11, 12];
-const PLAN_NAME: Record<PlanKind, string> = { balanced: "Balanced · A–G", rigor: "High-Rigor" };
+const PLAN_NAME: Record<PlanKind, string> = { balanced: "Balanced · A–G", rigor: "High-Rigor", mine: "My plan" };
 
 interface Props {
   profile: Profile; overrides: Record<string, string>; setOverrides: (v: Record<string, string> | ((p: Record<string, string>) => Record<string, string>)) => void;
   pathway: PathwayId | null; setPathway: (p: PathwayId | null) => void; onRetake: () => void; goTo: (t: "activities") => void;
+  imported: ImportedPlan | null; onImport: () => void; onClearImported: () => void;
 }
 
-export default function PlanView({ profile, overrides, setOverrides, pathway, setPathway, onRetake, goTo }: Props) {
+export default function PlanView({ profile, overrides, setOverrides, pathway, setPathway, onRetake, goTo, imported, onImport, onClearImported }: Props) {
   const tops = useMemo(() => topPathways(profile), [profile]);
   const active = pathway ?? tops[0];
-  const plans = useMemo(() => ({ balanced: applyEdits(buildPlan("balanced", profile, active), overrides), rigor: applyEdits(buildPlan("rigor", profile, active), overrides) }), [profile, active, overrides]);
-  const [view, setView] = useState<View>("balanced");
+  const plans: Record<PlanKind, Plan> = useMemo(() => ({
+    balanced: applyEdits(buildPlan("balanced", profile, active), overrides),
+    rigor: applyEdits(buildPlan("rigor", profile, active), overrides),
+    mine: applyEdits(buildImported(imported ?? {}, active), overrides),
+  }), [profile, active, overrides, imported]);
+  const [view, setView] = useState<View>(imported ? "mine" : "balanced");
+  useEffect(() => { if (!imported && view === "mine") setView("balanced"); }, [imported, view]);
   const [selected, setSelected] = useState<{ kind: PlanKind; slotId: string } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [focus, setFocus] = useState<CatKey | null>(null);
@@ -53,7 +59,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
   const everyYear = (kind: PlanKind, variant: string) => {
     setOverrides((o) => {
       const n = { ...o };
-      const base = applyEdits(buildPlan(kind, profile, active), o);
+      const base = applyEdits(kind === "mine" ? buildImported(imported ?? {}, active) : buildPlan(kind, profile, active), o);
       for (const g of [9, 10, 11, 12] as Grade[]) {
         const want = `${variant}${g - 8}`;
         const rows = resolved(base, o).filter((r) => r.slot.grade === g);
@@ -86,6 +92,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
         <div className="flex flex-col justify-end gap-3 lg:col-span-5 lg:items-end">
           <div className="flex flex-wrap gap-2">
             <button className="btn-ghost" onClick={onRetake}><RotateCcw size={14} /> Retake quiz</button>
+            <button className="btn-ghost" onClick={onImport}><ImagePlus size={14} /> {imported ? "Replace my plan" : "Upload my plan"}</button>
             <button className="btn-navy" onClick={() => setPrinting(true)}><Printer size={15} /> Export / Print</button>
           </div>
         </div>
@@ -106,7 +113,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
       {/* Plan toggle */}
       <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
         <div role="tablist" aria-label="Plan option" className="relative inline-flex rounded-full border border-line bg-white p-1">
-          {([["balanced", "Option A · Balanced"], ["rigor", "Option B · High-Rigor"], ["compare", "Compare"]] as [View, string][]).map(([v, label]) => (
+          {([...(imported ? [["mine", "My plan"]] : []), ["balanced", "Option A · Balanced"], ["rigor", "Option B · High-Rigor"], ["compare", "Compare"]] as [View, string][]).map(([v, label]) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
               className={`relative z-10 rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${view === v ? "text-white" : "text-slate2 hover:text-ink"}`}>
               {view === v && <motion.span layoutId="planpill" className="absolute inset-0 -z-10 rounded-full bg-navy" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
@@ -115,7 +122,9 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
           ))}
         </div>
         <p className="max-w-[56ch] text-[13px] leading-relaxed text-slate2">
-          {view === "rigor"
+          {view === "mine"
+            ? "The classes from your upload. Click any course to swap, remove or add classes, then check the ledger and ask the advisor for a review."
+            : view === "rigor"
             ? `Honors, AP and capstone courses, capped at ${SCHEDULE_RULES.maxWeightedPerYear} weighted classes per year${profile.workload !== "light" ? " and a 7th class in grades 10–12" : ""}.`
             : view === "balanced"
               ? "Meets MHHS graduation and UC/CSU A–G requirements without a 7th class or extra weight."
@@ -124,6 +133,14 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
       </div>
 
       <Legend focus={focus} setFocus={setFocus} />
+
+      {view === "mine" && (
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-[10px] border border-line bg-card p-4">
+          <p className="mr-auto max-w-[60ch] text-[13.5px] leading-relaxed text-slate2">Built from your screenshot. Course names were matched to the 2026–27 list, so double-check anything marked custom.</p>
+          <button className="btn-navy !py-2 text-[13px]" onClick={() => window.dispatchEvent(new CustomEvent("advisor:open", { detail: "Review my own plan (the uploaded one). What would you change, what is missing for graduation or A-G, and which clubs should I prioritize?" }))}><Sparkles size={14} /> Review it with the advisor</button>
+          <button className="btn-ghost !py-2 text-[13px]" onClick={onClearImported}>Remove my plan</button>
+        </div>
+      )}
 
       {/* Body */}
       <div className="mt-8 grid gap-8 xl:grid-cols-[1fr_300px]">

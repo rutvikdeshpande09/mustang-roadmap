@@ -1,3 +1,4 @@
+import { OFFICIAL_CLUBS } from "./clubs";
 /**
  * MHHS data layer — everything a counselor or student might update each year lives here.
  *
@@ -40,6 +41,10 @@ export interface Course {
   mathLevel?: number;
   verified: boolean;
   note?: string;
+  /** MHHS course number from the course list */
+  num?: string;
+  /** whether UC/CSU weights it (honors/AP are always weighted in the MHHS GPA) */
+  ucWeighted?: boolean;
 }
 
 export interface PathwayStep { grade: Grade; tier: Tier; options: string[] }
@@ -99,7 +104,16 @@ export const DEPT_LABEL: Record<Dept, string> = {
   language: "Language", vapa: "VAPA", pe: "PE", health: "Health", elective: "Elective",
 };
 
-/* ───────────────────────────── Courses ───────────────────────────── */
+/* ───────────────────────────── Courses ─────────────────────────────
+ * Source: "MHHS Anticipated Course List 2026-2027". That list is subject to change with enrollment,
+ * staffing and administrative decisions — always check the Course Catalog on the MHHS counseling page.
+ * `num` is the MHHS course number. Prerequisites below are typical; the catalog is authoritative.
+ */
+
+export const DATA_SOURCES = {
+  courses: "MHHS Anticipated Course List 2026–2027 (subject to change)",
+  clubs: "MHHS Official Club List and Club Handbook",
+};
 
 const DEFAULT_AG: Partial<Record<Dept, AGArea>> = {
   english: "b", math: "c", science: "d", history: "a", language: "e", vapa: "f", elective: "g",
@@ -108,7 +122,7 @@ const DEFAULT_AG: Partial<Record<Dept, AGArea>> = {
 interface Opts {
   w?: Weight; cr?: Course["credits"]; ag?: Course["ag"]; pre?: string[]; preText?: string;
   up?: string; pathway?: PathwayId; tier?: Tier; lvl?: number; verified?: boolean; note?: string;
-  noAG?: boolean;
+  noAG?: boolean; num?: string; uc?: boolean;
 }
 const mk = (id: string, name: string, dept: Dept, grades: number[], desc: string, o: Opts = {}): Course => ({
   id, name, dept, grades, desc,
@@ -116,141 +130,182 @@ const mk = (id: string, name: string, dept: Dept, grades: number[], desc: string
   credits: o.cr ?? { [dept]: 10 },
   ag: o.noAG ? {} : o.ag ?? (DEFAULT_AG[dept] ? { [DEFAULT_AG[dept]!]: 10 } : {}),
   prereq: o.pre, prereqText: o.preText, upgrade: o.up, pathway: o.pathway, tier: o.tier,
-  mathLevel: o.lvl, verified: o.verified ?? true, note: o.note,
+  mathLevel: o.lvl, verified: o.verified ?? true, note: o.note, num: o.num, ucWeighted: o.uc,
 });
+const ALLG = [9, 10, 11, 12];
 
 const core: Course[] = [
   // English
-  mk("eng9", "English 9", "english", [9], "Foundations of literary analysis and argument writing.", { up: "eng9h" }),
-  mk("eng9h", "English 9 Honors", "english", [9], "Faster pace, deeper texts, more independent writing.", { w: "honors" }),
-  mk("eng10", "English 10", "english", [10], "World literature, research and rhetoric.", { up: "eng10h", pre: ["eng9", "eng9h"], preText: "English 9" }),
-  mk("eng10h", "English 10 Honors", "english", [10], "Advanced world literature and composition.", { w: "honors", pre: ["eng9", "eng9h"], preText: "English 9" }),
-  mk("eng11", "English 11", "english", [11], "American literature and expository writing.", { up: "aplang", pre: ["eng10", "eng10h"], preText: "English 10" }),
-  mk("aplang", "AP English Language & Composition", "english", [11], "College-level rhetoric and argument. AP exam in May.", { w: "ap", pre: ["eng10", "eng10h"], preText: "English 10 (Honors recommended)" }),
-  mk("eng12", "English 12", "english", [12], "Senior composition, literature and college/career writing.", { up: "aplit", pre: ["eng11", "aplang"], preText: "English 11" }),
-  mk("aplit", "AP English Literature & Composition", "english", [12], "College-level literary analysis. AP exam in May.", { w: "ap", pre: ["eng11", "aplang"], preText: "English 11" }),
+  mk("eng9", "English 9", "english", [9], "Foundations of literary analysis and argument writing.", { num: "200", up: "eng9h" }),
+  mk("eng9h", "English 9 Honors", "english", [9], "Faster pace, deeper texts, more independent writing.", { num: "210", w: "honors", uc: false }),
+  mk("eng10", "English 10", "english", [10], "World literature, research and rhetoric.", { num: "201", up: "eng10h", pre: ["eng9", "eng9h"], preText: "English 9" }),
+  mk("eng10h", "English 10 Honors", "english", [10], "Advanced world literature and composition.", { num: "211", w: "honors", uc: true, pre: ["eng9", "eng9h"], preText: "English 9" }),
+  mk("eng11", "English 11", "english", [11], "American literature and expository writing.", { num: "202", up: "aplang", pre: ["eng10", "eng10h"], preText: "English 10" }),
+  mk("aplang", "AP English Language and Composition", "english", [11], "College-level rhetoric and argument. AP exam in May.", { num: "222", w: "ap", uc: true, pre: ["eng10", "eng10h"], preText: "English 10 (Honors recommended)" }),
+  mk("eng12", "English 12", "english", [12], "Senior composition, literature and college/career writing.", { num: "203", up: "aplit", pre: ["eng11", "aplang"], preText: "English 11" }),
+  mk("aplit", "AP English Literature and Composition", "english", [12], "College-level literary analysis. AP exam in May.", { num: "223", w: "ap", uc: true, pre: ["eng11", "aplang"], preText: "English 11" }),
 
-  // Math (integrated sequence)
-  mk("math1", "Integrated Math 1", "math", [9, 10], "Linear and exponential functions, geometry foundations (Math 1A/1B).", { lvl: 1 }),
-  mk("math2", "Integrated Math 2", "math", [9, 10, 11], "Quadratics, geometry and probability.", { lvl: 2, up: "math2h", pre: ["math1"], preText: "Integrated Math 1 (or 8th-grade placement)" }),
-  mk("math2h", "Integrated Math 2 Honors", "math", [9, 10, 11], "Accelerated Math 2 with proofs and modeling.", { lvl: 2, w: "honors", pre: ["math1"], preText: "Integrated Math 1 (or 8th-grade placement)" }),
-  mk("math3", "Integrated Math 3", "math", [9, 10, 11, 12], "Polynomial, rational and trigonometric functions. Satisfies A–G math (c).", { lvl: 3, up: "math3h", pre: ["math2", "math2h"], preText: "Integrated Math 2" }),
-  mk("math3h", "Integrated Math 3 Honors", "math", [9, 10, 11, 12], "Accelerated Math 3 that leads into Pre-Calculus.", { lvl: 3, w: "honors", pre: ["math2", "math2h"], preText: "Integrated Math 2" }),
-  mk("precalc", "Pre-Calculus", "math", [10, 11, 12], "Functions, trigonometry, series — the 4th year of math UC recommends.", { lvl: 4, up: "precalch", pre: ["math3", "math3h"], preText: "Integrated Math 3" }),
-  mk("precalch", "Pre-Calculus Honors", "math", [10, 11, 12], "Accelerated Pre-Calculus feeding AP Calculus.", { lvl: 4, w: "honors", pre: ["math3", "math3h"], preText: "Integrated Math 3" }),
-  mk("stats", "Statistics", "math", [11, 12], "Data, probability and inference. A strong 4th math for most majors.", { lvl: 4, up: "apstats", pre: ["math3", "math3h"], preText: "Integrated Math 3" }),
-  mk("apstats", "AP Statistics", "math", [11, 12], "College-level statistics. AP exam in May.", { lvl: 4, w: "ap", pre: ["math3", "math3h"], preText: "Integrated Math 3" }),
-  mk("apcalcab", "AP Calculus AB", "math", [11, 12], "Limits, derivatives, integrals. AP exam in May.", { lvl: 5, w: "ap", pre: ["precalc", "precalch"], preText: "Pre-Calculus" }),
+  // Math (Math 1 → 2 → 3)
+  mk("math1", "Math 1", "math", [9], "Linear and exponential functions, geometry foundations.", { num: "301", lvl: 1 }),
+  mk("math2", "Math 2", "math", [10, 11], "Quadratics, geometry and probability.", { num: "302", lvl: 2, up: "math2h", pre: ["math1"], preText: "Math 1 (or 8th-grade placement)" }),
+  mk("math2h", "Math 2 Honors", "math", [9, 10, 11], "Accelerated Math 2 — the Math 2 option for 9th graders.", { num: "312", lvl: 2, w: "honors", uc: false, pre: ["math1"], preText: "Math 1 (or 8th-grade placement)" }),
+  mk("math3", "Math 3", "math", [10, 11, 12], "Polynomial, rational and trigonometric functions. Completes A–G math (area C).", { num: "303", lvl: 3, up: "math3h", pre: ["math2", "math2h"], preText: "Math 2" }),
+  mk("math3h", "Math 3 Honors", "math", [10, 11, 12], "Accelerated Math 3 that leads into Pre-Calculus.", { num: "313", lvl: 3, w: "honors", uc: false, pre: ["math2", "math2h"], preText: "Math 2" }),
+  mk("mathent", "Advanced Entrepreneurial Math", "math", [11, 12], "Applied math for business and entrepreneurship.", { num: "370", lvl: 4 }),
+  mk("precalc", "Pre-Calculus", "math", [11, 12], "Functions, trigonometry, series — the 4th year of math UC recommends.", { num: "304", lvl: 4, pre: ["math3", "math3h"], preText: "Math 3" }),
+  mk("stats", "Statistics", "math", [11, 12], "Data, probability and inference. A strong 4th math for most majors.", { num: "305", lvl: 4, up: "apstats", pre: ["math3", "math3h"], preText: "Math 3" }),
+  mk("apstats", "AP Statistics", "math", [11, 12], "College-level statistics. AP exam in May.", { num: "325", lvl: 4, w: "ap", uc: true, pre: ["math3", "math3h"], preText: "Math 3" }),
+  mk("apcalcab", "AP Calculus AB", "math", [11, 12], "Limits, derivatives, integrals. AP exam in May.", { num: "326", lvl: 5, w: "ap", uc: true, pre: ["precalc"], preText: "Pre-Calculus" }),
+  mk("apcalcbc", "AP Calculus BC", "math", [12], "Calculus AB topics plus series and more. AP exam in May.", { num: "327", lvl: 6, w: "ap", uc: true, pre: ["apcalcab", "precalc"], preText: "Pre-Calculus or AP Calculus AB" }),
 
   // Science
-  mk("bio", "Biology", "science", [9, 10], "Cells, genetics, evolution and ecology with lab work.", { up: "bioh" }),
-  mk("bioh", "Biology Honors", "science", [9, 10], "Deeper molecular biology and lab design.", { w: "honors" }),
-  mk("chem", "Chemistry", "science", [10, 11], "Matter, reactions and the periodic table with labs.", { up: "chemh", pre: ["bio", "bioh"], preText: "Biology (Math 1 recommended)" }),
-  mk("chemh", "Chemistry Honors", "science", [10, 11], "Quantitative chemistry and lab investigation.", { w: "honors", pre: ["bio", "bioh"], preText: "Biology" }),
-  mk("physics", "Physics", "science", [11, 12], "Motion, energy, waves and circuits.", { up: "apphys1", pre: ["chem", "chemh"], preText: "Chemistry and Math 2", verified: false }),
-  mk("apphys1", "AP Physics 1", "science", [11, 12], "Algebra-based college physics. AP exam in May.", { w: "ap", pre: ["chem", "chemh"], preText: "Chemistry and Math 2", verified: false }),
-  mk("anatomy", "Anatomy & Physiology", "science", [11, 12], "Human body systems — a natural fit for the Biomedical pathway.", { pre: ["bio", "bioh"], preText: "Biology", verified: false }),
-  mk("envsci", "Environmental Science", "science", [11, 12], "Ecosystems, resources and sustainability.", { up: "apes", pre: ["bio", "bioh"], preText: "Biology", verified: false }),
-  mk("apes", "AP Environmental Science", "science", [11, 12], "College-level environmental science. AP exam in May.", { w: "ap", pre: ["bio", "bioh"], preText: "Biology and Chemistry", verified: false }),
+  mk("bio", "Biology", "science", [9], "Cells, genetics, evolution and ecology with lab work.", { num: "400", up: "bioh" }),
+  mk("bioh", "Biology Honors", "science", [9], "Deeper molecular biology and lab design.", { num: "410", w: "honors", uc: false }),
+  mk("apbio", "AP Biology", "science", [11, 12], "College-level biology. AP exam in May.", { num: "420", w: "ap", uc: true, pre: ["bio", "bioh", "chem", "chemh"], preText: "Biology and Chemistry" }),
+  mk("chem", "Chemistry", "science", [10, 11, 12], "Matter, reactions and the periodic table with labs.", { num: "405", up: "chemh", pre: ["bio", "bioh"], preText: "Biology" }),
+  mk("chemh", "Chemistry Honors", "science", [10, 11, 12], "Quantitative chemistry and lab investigation.", { num: "415", w: "honors", uc: true, pre: ["bio", "bioh"], preText: "Biology" }),
+  mk("apchem", "AP Chemistry", "science", [11, 12], "College-level chemistry. AP exam in May.", { num: "425", w: "ap", uc: true, pre: ["chem", "chemh"], preText: "Chemistry" }),
+  mk("physics", "Physics in the Universe", "science", [10, 11, 12], "Motion, energy, waves and the universe, with labs.", { num: "406", up: "physh", pre: ["bio", "bioh"], preText: "Biology" }),
+  mk("physh", "Physics Honors", "science", [11, 12], "Accelerated physics with more math.", { num: "416", w: "honors", uc: true, pre: ["physics", "chem", "chemh"], preText: "Physics or Chemistry, and Math 2" }),
+  mk("appc", "AP Physics C: Mechanics", "science", [12], "Calculus-based mechanics. AP exam in May.", { num: "426", w: "ap", uc: true, pre: ["physics", "physh", "precalc", "apcalcab"], preText: "Physics and Pre-Calculus/Calculus" }),
+  mk("earth", "Earth & Space Science", "science", [10, 11, 12], "Earth systems, astronomy and climate.", { num: "408" }),
+  mk("apes", "AP Environmental Science", "science", [11, 12], "College-level environmental science. AP exam in May.", { num: "427", w: "ap", uc: true, pre: ["bio", "bioh", "chem", "chemh"], preText: "Biology and Chemistry" }),
 
   // History / Social Science (3.5 years = 5 + 10 + 10 + 10)
-  mk("ethhealth", "Ethnic Studies + Health", "history", [9], "One semester each. Ethnic Studies counts as 0.5 year of history; Health counts toward the 1.5-year health requirement.", {
-    cr: { history: 5, health: 5 }, ag: { a: 5 }, verified: false,
-    note: "Confirm the 9th-grade history/health structure with your counselor.",
+  mk("globalhealth", "Global Studies + Health", "history", [9], "Two paired semesters: Global Studies (history, area A) and Health.", {
+    num: "100 + 101", cr: { history: 5, health: 5 }, ag: { a: 5, g: 5 },
   }),
-  mk("wh", "World History", "history", [10], "Global history from early modern period to today.", { up: "apwh" }),
-  mk("apwh", "AP World History: Modern", "history", [10], "College-level world history. AP exam in May.", { w: "ap" }),
-  mk("ush", "U.S. History", "history", [11], "From Reconstruction to the present.", { up: "apush" }),
-  mk("apush", "AP U.S. History", "history", [11], "College-level U.S. history. AP exam in May.", { w: "ap" }),
-  mk("govecon", "Government & Economics", "history", [12], "One semester of civics, one of economics.", { up: "apgov" }),
-  mk("apgov", "AP U.S. Government & Politics", "history", [12], "College-level government. AP exam in May.", {
-    w: "ap", note: "Confirm with your counselor how the Economics semester is satisfied.", verified: false,
-  }),
+  mk("wh", "World History", "history", [10], "Global history from early modern period to today.", { num: "102", up: "apwh" }),
+  mk("apwh", "AP World History", "history", [10], "College-level world history. AP exam in May.", { num: "122", w: "ap", uc: true }),
+  mk("aphg", "AP Human Geography", "history", [10, 11, 12], "College-level human geography. AP exam in May.", { num: "142", w: "ap", uc: true }),
+  mk("ush", "U.S. History", "history", [11], "From Reconstruction to the present.", { num: "103", up: "apush" }),
+  mk("apush", "AP U.S. History", "history", [11], "College-level U.S. history. AP exam in May.", { num: "123", w: "ap", uc: true }),
+  mk("govecon", "Government + Economics", "history", [12], "Two paired semesters: Government (area A) and Economics (area G).", { num: "104 + 105", up: "apgov", ag: { a: 5, g: 5 } }),
+  mk("apgov", "AP Government & Politics + AP Macroeconomics", "history", [12], "Two paired AP semesters. AP exams in May.", { num: "124 + 125", w: "ap", uc: true, ag: { a: 5, g: 5 } }),
 
   // PE & Health
-  mk("pe1", "Physical Education 1", "pe", [9], "Fitness, team sports and lifelong wellness.", { noAG: true }),
-  mk("pe2", "Physical Education 2", "pe", [10, 11, 12], "Continued fitness and sport skills.", { pre: ["pe1"], preText: "PE 1", noAG: true }),
-  mk("adulting", "Adulting 101", "health", [11, 12], "Money, health, relationships and independent-living skills.", { noAG: true }),
+  mk("pe1", "PE Course 1: Freshman PE", "pe", [9], "Fitness, team sports and lifelong wellness.", { num: "800", noAG: true }),
+  mk("pe2", "PE Course 2: Team Sports", "pe", [10, 11, 12], "Team-sport skills and conditioning.", { num: "801", pre: ["pe1"], preText: "PE Course 1", noAG: true }),
+  mk("pe2hp", "PE Course 2: Human Performance", "pe", [10, 11, 12], "Training, fitness science and performance.", { num: "802", pre: ["pe1"], preText: "PE Course 1", noAG: true }),
+  mk("pe2lf", "PE Course 2: Lifetime Fitness", "pe", [10, 11, 12], "Lifelong fitness habits.", { num: "803", pre: ["pe1"], preText: "PE Course 1", noAG: true }),
+  mk("pe2rs", "PE Course 2: Racquet Sports", "pe", [10, 11, 12], "Badminton, tennis and other racquet sports.", { num: "804", pre: ["pe1"], preText: "PE Course 1", noAG: true }),
+  mk("pe2yg", "PE Course 2: Yoga", "pe", [10, 11, 12], "Yoga, flexibility and mindfulness.", { num: "805", pre: ["pe1"], preText: "PE Course 1", noAG: true }),
+  mk("adulting", "Adulting 101", "health", [12], "Money, health, relationships and independent-living skills.", { num: "106", ag: { g: 10 } }),
 
-  // Visual art & open electives
-  mk("art1", "Studio Art 1", "vapa", [9, 10, 11, 12], "Drawing, painting and design fundamentals.", { verified: false }),
-  mk("psych", "Psychology", "elective", [10, 11, 12], "Introduction to human behavior and research.", { verified: false }),
-  mk("leadership", "ASB Leadership", "elective", [10, 11, 12], "Plan school events and run Club Rush with the ASB team.", { verified: false }),
-  mk("yearbook", "Yearbook / Journalism", "elective", [9, 10, 11, 12], "Photography, layout and reporting for the school publication.", { verified: false }),
-  mk("speech", "Speech & Debate", "elective", [9, 10, 11, 12], "Public speaking and competitive debate — a natural feeder for Mock Trial and MUN.", { verified: false }),
-  mk("online", "Mustang Online / Early College elective", "elective", [10, 11, 12], "Self-paced or dual-enrollment college-credit options. Ask your counselor which are open to you.", { verified: false }),
+  // Visual arts & other VAPA
+  mk("art1", "Art 1", "vapa", ALLG, "Drawing, painting and design fundamentals.", { num: "600" }),
+  mk("art2", "Art 2", "vapa", [10, 11, 12], "Continuing studio art.", { num: "601", pre: ["art1"], preText: "Art 1" }),
+  mk("art3", "Art 3", "vapa", [11, 12], "Advanced studio art.", { num: "602", pre: ["art2"], preText: "Art 2" }),
+  mk("apart", "AP Studio Art: Drawing", "vapa", [11, 12], "Portfolio-based college-level art. AP portfolio in May.", { num: "620", w: "ap", uc: true }),
+  mk("cer1", "Ceramics 1", "vapa", ALLG, "Hand-building and wheel throwing.", { num: "610" }),
+  mk("cer2", "Ceramics 2", "vapa", [10, 11, 12], "Continuing ceramics.", { num: "611", pre: ["cer1"], preText: "Ceramics 1" }),
+  mk("cer3", "Ceramics 3", "vapa", [11, 12], "Advanced ceramics.", { num: "612", pre: ["cer2"], preText: "Ceramics 2" }),
+  mk("guitar", "Guitar", "vapa", ALLG, "Beginning to intermediate guitar.", { num: "676" }),
+  mk("stage1", "Stagecraft 1 (application)", "vapa", ALLG, "Backstage and technical theater. Application required.", { num: "663" }),
+  mk("hiphop", "Hip Hop Dance", "vapa", [11, 12], "Hip hop technique and choreography. Not A–G approved.", { num: "652", noAG: true }),
+
+  // Electives (non-pathway)
+  mk("law", "Law and Society (Mock Trial)", "elective", ALLG, "Legal system, trial procedure and Mock Trial preparation.", { num: "743" }),
+  mk("journ1", "Journalism 1", "elective", ALLG, "Reporting, writing and publication design.", { num: "750" }),
+  mk("journ2", "Journalism 2", "elective", [10, 11, 12], "Advanced reporting and editing.", { num: "751", pre: ["journ1"], preText: "Journalism 1" }),
+  mk("yearbook", "Yearbook / Publications", "elective", ALLG, "Photography, layout and storytelling for the yearbook.", { num: "752" }),
+  mk("psych", "Psychology + Sociology", "elective", [10, 11, 12], "Two paired semesters on behavior and society.", { num: "740 + 742" }),
+  mk("appsych", "AP Psychology", "elective", [10, 11, 12], "College-level psychology. AP exam in May.", { num: "741", w: "ap", uc: true }),
+  mk("crimjust", "Criminal Justice", "elective", [10, 11, 12], "How the criminal-justice system works.", { num: "753" }),
+  mk("leadership", "Leadership (application)", "elective", ALLG, "ASB Leadership: plan events, run Club Rush, support clubs. Application required.", { num: "760" }),
+  mk("workexp", "Exploratory Work Experience", "elective", [11, 12], "Career exploration with work-based learning.", { num: "761" }),
+  mk("apsem", "AP Seminar (AP Capstone)", "elective", [10, 11, 12], "Research and argument skills; first course of the AP Capstone Diploma.", { num: "766", w: "ap", uc: true, ag: { b: 10 } }),
+  mk("apres", "AP Research", "elective", [11, 12], "Independent research project. AP Seminar is the prerequisite.", { num: "765", w: "ap", uc: true, pre: ["apsem"], preText: "AP Seminar" }),
+  mk("online", "Mustang Online / Early College elective", "elective", [10, 11, 12], "Online and dual-enrollment college-credit options. Ask your counselor which are open to you.", { verified: false, note: "See the Early College Pathway and Mustang Online pages on the MHHS site." }),
 ];
 
-/* World languages — generated per language */
-const LANGS: Record<string, string> = { spanish: "Spanish", french: "French", xlang: "Other World Language" };
-const XNOTE = "Ask your counselor whether MHHS offers this language. Options may include Mustang Online, community college, or a language proficiency assessment — confirm what UC/CSU will accept.";
-const langCourses: Course[] = Object.entries(LANGS).flatMap(([id, label]) => [
-  mk(`${id}1`, `${label} 1`, "language", [9, 10, 11, 12], `Beginning ${label}: speaking, listening, reading and writing.`, { verified: false }),
-  mk(`${id}2`, `${label} 2`, "language", [10, 11, 12], `Continuing ${label} with expanded grammar and conversation.`, { pre: [`${id}1`], preText: `${label} 1`, verified: false }),
-  mk(`${id}3`, `${label} 3`, "language", [11, 12], `Intermediate ${label}. A 3rd year is recommended for UC.`, { up: `${id}3h`, pre: [`${id}2`], preText: `${label} 2`, verified: false }),
-  mk(`${id}3h`, `${label} 3 Honors`, "language", [11, 12], `Accelerated intermediate ${label}.`, { w: "honors", pre: [`${id}2`], preText: `${label} 2`, verified: false }),
-  mk(`${id}4`, `AP ${label} Language & Culture`, "language", [12], `College-level ${label}. AP exam in May.`, { w: "ap", pre: [`${id}3`, `${id}3h`], preText: `${label} 3`, verified: false }),
-]).filter((c) => c.id !== "xlang4")
-  .map((c) => (c.id.startsWith("xlang") ? { ...c, note: XNOTE } : c));
+/* World languages — generated per language. Other languages ("xlang") are not MHHS courses. */
+const LANGS: Record<string, { label: string; nums: string[] }> = {
+  spanish: { label: "Spanish", nums: ["500", "501", "502", "520"] },
+  french: { label: "French", nums: ["504", "505", "506", "524"] },
+  chinese: { label: "Chinese", nums: ["508", "509", "510", "511"] },
+  xlang: { label: "Other World Language", nums: ["", "", ""] },
+};
+const XNOTE = "Not an MHHS course. Ask your counselor whether MHHS offers it, or whether a proficiency assessment, community college or online option can count — and what UC/CSU will accept.";
+const langCourses: Course[] = Object.entries(LANGS).flatMap(([id, { label, nums }]) => {
+  const x = id === "xlang";
+  const list = [
+    mk(`${id}1`, `${label} 1`, "language", ALLG, `Beginning ${label}: speaking, listening, reading and writing.`, { num: nums[0] }),
+    mk(`${id}2`, `${label} 2`, "language", [10, 11, 12], `Continuing ${label} with expanded grammar and conversation.`, { num: nums[1], pre: [`${id}1`], preText: `${label} 1` }),
+    mk(`${id}3`, `${label} 3`, "language", [11, 12], `Intermediate ${label}. A 3rd year is recommended for UC.`, { num: nums[2], pre: [`${id}2`], preText: `${label} 2` }),
+  ];
+  if (!x) list.push(mk(`${id}4`, `AP ${label}`, "language", [12], `College-level ${label}. AP exam in May.`, { num: nums[3], w: "ap", uc: true, pre: [`${id}3`], preText: `${label} 3`, verified: id !== "french" }));
+  return x ? list.map((c) => ({ ...c, verified: false, note: XNOTE })) : list;
+});
 
-/* Performing arts — five disciplines × four levels */
+/* Performing arts — five disciplines × four years. Ensemble course titles repeat by year at MHHS. */
 export const PERFORMING_VARIANTS: Record<string, string> = {
-  band: "Band", choir: "Choir", orch: "Orchestra", theater: "Theater / Drama", dance: "Dance",
+  band: "Band", choir: "Choir", orch: "Orchestra", theater: "Drama", dance: "Dance",
+};
+const PERF_COURSES: Record<string, { names: string[]; nums: string[] }> = {
+  band: { names: ["Concert Band", "Symphonic Band", "Symphonic Band (year 3)", "Symphonic Band (year 4)"], nums: ["681", "672", "672", "672"] },
+  choir: { names: ["Concert Choir", "Concert Choir (year 2)", "Chamber Choir (audition)", "Chamber Choir (year 4)"], nums: ["670", "670", "671", "671"] },
+  orch: { names: ["Beginning Orchestra", "Orchestra", "Advanced Orchestra (audition)", "Advanced Orchestra (year 4)"], nums: ["682", "673", "678", "678"] },
+  theater: { names: ["Drama 1", "Drama 2", "Advanced Drama", "Advanced Drama (year 4)"], nums: ["660", "661", "662", "662"] },
+  dance: { names: ["Beginning Dance", "Intermediate Dance", "Advanced Dance (audition)", "Advanced Dance (year 4)"], nums: ["650", "651", "653", "653"] },
 };
 const TIER_BY_LEVEL: Tier[] = ["Introductory", "Concentrator", "Concentrator", "Capstone"];
-const performing: Course[] = Object.entries(PERFORMING_VARIANTS).flatMap(([id, label]) =>
+const performing: Course[] = Object.keys(PERFORMING_VARIANTS).flatMap((id) =>
   [1, 2, 3, 4].map((lvl) =>
-    mk(`${id}${lvl}`, `${label} ${lvl}`, "vapa", [9, 10, 11, 12],
-      lvl === 1 ? `Entry level ${label.toLowerCase()} — no experience required in most cases.` : `${label} level ${lvl}: more advanced repertoire, performances and leadership.`,
-      { pathway: "performing", tier: TIER_BY_LEVEL[lvl - 1], pre: lvl > 1 ? [`${id}${lvl - 1}`] : undefined, preText: lvl > 1 ? `${label} ${lvl - 1}` : undefined, verified: false })
+    mk(`${id}${lvl}`, PERF_COURSES[id].names[lvl - 1], "vapa", ALLG,
+      lvl === 1 ? `Entry-level ${PERFORMING_VARIANTS[id].toLowerCase()} — a good place to start.` : `Year ${lvl} of ${PERFORMING_VARIANTS[id].toLowerCase()}: more advanced repertoire, performances and leadership.`,
+      {
+        num: PERF_COURSES[id].nums[lvl - 1], pathway: "performing", tier: TIER_BY_LEVEL[lvl - 1], pre: lvl > 1 ? [`${id}${lvl - 1}`] : undefined,
+        preText: lvl > 1 ? PERF_COURSES[id].names[lvl - 2] : undefined, verified: lvl <= 2,
+        note: "Ensemble courses repeat by year, and some levels need an audition. Confirm your placement with the teacher.",
+      })
   )
 );
 
-/* CTE pathway courses */
+/* CTE pathway courses (areas per the 2026–27 list) */
 const cte: Course[] = [
-  // Biomedical Science (PLTW-style) — titles per brief
-  mk("pbs", "Principles of Biomedical Science Honors", "elective", [9], "Investigate a medical mystery through hands-on lab and case work.", { w: "honors", pathway: "biomed", tier: "Introductory", note: "May also count toward area d with UC approval — ask your counselor." }),
-  mk("hbs", "Human Body Systems Honors", "elective", [10], "Explore body systems and how they work together.", { w: "honors", pathway: "biomed", tier: "Concentrator", pre: ["pbs"], preText: "Principles of Biomedical Science (C or better)" }),
-  mk("medint", "Medical Interventions Honors", "elective", [11], "Follow a patient through diagnosis, treatment and recovery.", { w: "honors", pathway: "biomed", tier: "Concentrator", pre: ["hbs"], preText: "Human Body Systems (C or better)" }),
-  mk("bioinnov", "Biomedical Innovation", "elective", [12], "Capstone: design a solution to a real health challenge.", { pathway: "biomed", tier: "Capstone", pre: ["medint"], preText: "Medical Interventions (C or better)" }),
+  // Biomedical Science (PLTW) — A–G area D
+  mk("pbs", "Principles of Biomedical Science Honors", "elective", ALLG, "Investigate a medical mystery through hands-on lab and case work.", { num: "411", w: "honors", uc: true, ag: { d: 10 }, pathway: "biomed", tier: "Introductory" }),
+  mk("hbs", "Human Body Systems Honors", "elective", [10, 11, 12], "Explore body systems and how they work together.", { num: "412", w: "honors", uc: true, ag: { d: 10 }, pathway: "biomed", tier: "Concentrator", pre: ["pbs"], preText: "Principles of Biomedical Science (C or better)" }),
+  mk("medint", "Medical Interventions Honors", "elective", [11, 12], "Follow a patient through diagnosis, treatment and recovery.", { num: "413", w: "honors", uc: true, ag: { d: 10 }, pathway: "biomed", tier: "Concentrator", pre: ["hbs"], preText: "Human Body Systems (C or better)" }),
+  mk("bioinnov", "Biomedical Innovation", "elective", [12], "Capstone: design a solution to a real health challenge.", { num: "414", ag: { d: 10 }, pathway: "biomed", tier: "Capstone", pre: ["medint"], preText: "Medical Interventions (C or better)" }),
 
-  // Computer Science
-  mk("cse", "Computer Science Essentials", "elective", [9], "Programming, computing systems and the impact of tech.", { pathway: "cs", tier: "Introductory" }),
-  mk("gamedes", "Game Design", "elective", [10], "Design and build playable games.", { pathway: "cs", tier: "Concentrator", pre: ["cse"], preText: "Computer Science Essentials", verified: true }),
-  mk("apcsp", "AP Computer Science Principles", "elective", [10], "Breadth course: algorithms, data, the internet. AP exam in May.", { w: "ap", pathway: "cs", tier: "Concentrator", pre: ["cse"], preText: "Computer Science Essentials" }),
-  mk("apcsa", "AP Computer Science A", "elective", [11], "Java programming and data structures. AP exam in May.", { w: "ap", pathway: "cs", tier: "Concentrator", pre: ["apcsp", "gamedes"], preText: "AP CS Principles or Game Design" }),
-  mk("appliedcs", "Applied Computer Science", "elective", [12], "Capstone: build a project with a real client or team.", { pathway: "cs", tier: "Capstone", pre: ["apcsa"], preText: "AP Computer Science A" }),
+  // Computer Science (PLTW)
+  mk("cse", "Computer Science Essentials", "elective", ALLG, "Programming, computing systems and the impact of tech.", { num: "720", ag: { d: 10 }, pathway: "cs", tier: "Introductory" }),
+  mk("gamedes", "Game Design", "elective", [10, 11, 12], "Design and build playable games.", { num: "724", pathway: "cs", tier: "Concentrator", pre: ["cse"], preText: "Computer Science Essentials" }),
+  mk("apcsp", "AP Computer Science Principles", "elective", [10, 11, 12], "Breadth course: algorithms, data, the internet. AP exam in May.", { num: "721", w: "ap", uc: true, ag: { d: 10 }, pathway: "cs", tier: "Concentrator", pre: ["cse"], preText: "Computer Science Essentials" }),
+  mk("apcsa", "AP Computer Science A", "elective", [11, 12], "Java programming and data structures. AP exam in May.", { num: "722", w: "ap", uc: true, ag: { c: 10 }, pathway: "cs", tier: "Concentrator", pre: ["apcsp", "gamedes", "cse"], preText: "AP CS Principles, Game Design or CS Essentials" }),
+  mk("apcyber", "AP Cybersecurity", "elective", [11, 12], "Defend systems and data. AP exam in May.", { num: "726", w: "ap", uc: true, ag: { d: 10 }, pathway: "cs", tier: "Concentrator", pre: ["apcsp", "gamedes", "cse"], preText: "A prior computer science course" }),
+  mk("appliedcs", "Applied Computer Science", "elective", [12], "Capstone: build a project with a real client or team.", { num: "725", pathway: "cs", tier: "Capstone", pre: ["apcsa", "apcyber"], preText: "AP Computer Science A or AP Cybersecurity" }),
 
-  // Engineering
-  mk("ied", "Introduction to Engineering Design Honors", "elective", [9], "CAD modeling and the engineering design process.", { w: "honors", pathway: "engineering", tier: "Introductory" }),
-  mk("poe", "Principles of Engineering Honors", "elective", [10], "Mechanisms, energy, materials and control systems.", { w: "honors", pathway: "engineering", tier: "Concentrator", pre: ["ied"], preText: "Intro to Engineering Design" }),
-  mk("cim", "Computer Integrated Manufacturing Honors", "elective", [11], "Robotics, CNC and automated manufacturing.", { w: "honors", pathway: "engineering", tier: "Concentrator", pre: ["poe"], preText: "Principles of Engineering" }),
-  mk("edd", "Engineering Design & Development Honors", "elective", [12], "Capstone: research, design and test a solution with an advisor.", { w: "honors", pathway: "engineering", tier: "Capstone", pre: ["cim"], preText: "Computer Integrated Manufacturing" }),
+  // Engineering (PLTW) — A–G area D
+  mk("ied", "Intro to Engineering Design Honors", "elective", ALLG, "CAD modeling and the engineering design process.", { num: "710", w: "honors", uc: true, ag: { d: 10 }, pathway: "engineering", tier: "Introductory" }),
+  mk("poe", "Principles of Engineering Honors", "elective", [10, 11, 12], "Mechanisms, energy, materials and control systems.", { num: "711", w: "honors", uc: true, ag: { d: 10 }, pathway: "engineering", tier: "Concentrator", pre: ["ied"], preText: "Intro to Engineering Design" }),
+  mk("cim", "Computer Integrated Manufacturing Honors", "elective", [11, 12], "Robotics, CNC and automated manufacturing.", { num: "712", w: "honors", uc: true, ag: { d: 10 }, pathway: "engineering", tier: "Concentrator", pre: ["poe"], preText: "Principles of Engineering" }),
+  mk("edd", "Engineering Design & Development Honors", "elective", [12], "Capstone: research, design and test a solution with an advisor.", { num: "713", w: "honors", uc: true, ag: { d: 10 }, pathway: "engineering", tier: "Capstone", pre: ["cim"], preText: "Computer Integrated Manufacturing" }),
 
   // Business
-  mk("introbiz", "Intro to Business", "elective", [9], "Entrepreneurship, marketing and personal finance basics.", { pathway: "business", tier: "Introductory" }),
-  mk("sbe", "School-Based Enterprise", "elective", [10], "Run a real student-operated business.", { pathway: "business", tier: "Concentrator", pre: ["introbiz"], preText: "Intro to Business" }),
-  mk("intlbiz", "International Business Honors", "elective", [10], "Global trade, culture and strategy.", { w: "honors", pathway: "business", tier: "Concentrator", pre: ["introbiz"], preText: "Intro to Business" }),
-  mk("tbc1", "Tech Business Communications 1", "elective", [11], "Professional writing, presentations and business technology.", { pathway: "business", tier: "Concentrator", pre: ["sbe", "intlbiz"], preText: "School-Based Enterprise or International Business" }),
-  mk("tbc2", "Tech Business Communications 2", "elective", [12], "Capstone: portfolio, certifications and a client project.", { pathway: "business", tier: "Capstone", pre: ["tbc1"], preText: "Tech Business Communications 1" }),
+  mk("introbiz", "Introduction to Business", "elective", ALLG, "Entrepreneurship, marketing and personal finance basics.", { num: "700", pathway: "business", tier: "Introductory" }),
+  mk("sbe", "School Based Enterprise", "elective", [10, 11, 12], "Run a real student-operated business.", { num: "705", pathway: "business", tier: "Concentrator", pre: ["introbiz"], preText: "Introduction to Business" }),
+  mk("intbiz", "Intermediate Business Honors", "elective", [10, 11, 12], "Deeper business strategy, finance and operations.", { num: "708", w: "honors", uc: false, pathway: "business", tier: "Concentrator", pre: ["introbiz"], preText: "Introduction to Business" }),
+  mk("tbc1", "Tech Business Communications 1 Honors", "elective", [11, 12], "Professional writing, presentations and business technology. Counts as English (area B).", { num: "709", w: "honors", uc: true, ag: { b: 10 }, pathway: "business", tier: "Concentrator", pre: ["sbe", "intbiz"], preText: "School Based Enterprise or Intermediate Business" }),
+  mk("mkt", "Marketing Honors", "elective", [11, 12], "Branding, advertising and consumer behavior.", { num: "707", w: "honors", uc: true, pathway: "business", tier: "Concentrator", pre: ["sbe", "intbiz"], preText: "School Based Enterprise or Intermediate Business" }),
+  mk("tbc2", "Tech Business Communications 2 Honors", "elective", [12], "Capstone: portfolio, certifications and a client project. Counts as English (area B).", { num: "714", w: "honors", uc: true, ag: { b: 10 }, pathway: "business", tier: "Capstone", pre: ["tbc1"], preText: "Tech Business Communications 1" }),
+  mk("entre", "Entrepreneurship Honors", "elective", [12], "Capstone: build and pitch a venture.", { num: "706", w: "honors", uc: true, pathway: "business", tier: "Capstone", pre: ["mkt", "tbc1", "sbe", "intbiz"], preText: "A prior business course" }),
 
-  // Culinary Arts — titles representative
-  mk("cul1", "Culinary Arts — Introductory", "elective", [9], "Kitchen safety, knife skills and foundational cooking methods.", { pathway: "culinary", tier: "Introductory", verified: false }),
-  mk("cul2", "Culinary Arts — Concentrator", "elective", [10], "Food production, nutrition and teamwork in a working kitchen.", { pathway: "culinary", tier: "Concentrator", pre: ["cul1"], preText: "Culinary Intro", verified: false }),
-  mk("cul3", "Advanced Culinary Arts", "elective", [11], "Baking, menu planning and service.", { pathway: "culinary", tier: "Concentrator", pre: ["cul2"], preText: "Culinary Concentrator", verified: false }),
-  mk("culcap", "Culinary Arts Capstone", "elective", [12], "Run catered events and a student-led kitchen operation.", { pathway: "culinary", tier: "Capstone", pre: ["cul3"], preText: "Advanced Culinary Arts", verified: false }),
+  // Culinary
+  mk("cul1", "Culinary 1", "elective", ALLG, "Kitchen safety, knife skills and foundational cooking methods.", { num: "730", pathway: "culinary", tier: "Introductory" }),
+  mk("cul2", "Culinary 2", "elective", [10, 11, 12], "Food production, nutrition and teamwork in a working kitchen.", { num: "731", pathway: "culinary", tier: "Concentrator", pre: ["cul1"], preText: "Culinary 1" }),
+  mk("cul3", "Culinary 3 Baking", "elective", [11, 12], "Baking and pastry production.", { num: "733", pathway: "culinary", tier: "Concentrator", pre: ["cul2"], preText: "Culinary 2" }),
+  mk("culcap", "Catering (Capstone)", "elective", [11, 12], "Run catered events and a student-led kitchen operation.", { num: "732", pathway: "culinary", tier: "Capstone", pre: ["cul2", "cul3"], preText: "Culinary 2 or 3" }),
 
-  // Digital Arts & Video Production — titles representative
-  mk("dig1", "Digital Art & Design — Introductory", "vapa", [9], "Layout, color, typography and digital illustration.", { pathway: "digital", tier: "Introductory", verified: false }),
-  mk("dig2", "Video Production — Concentrator", "vapa", [10], "Camera, lighting, sound and editing workflow.", { pathway: "digital", tier: "Concentrator", pre: ["dig1"], preText: "Digital Art & Design", verified: false }),
-  mk("dig3", "Advanced Digital Media", "vapa", [11], "Storytelling across film, motion graphics and broadcast.", { pathway: "digital", tier: "Concentrator", pre: ["dig2"], preText: "Video Production", verified: false }),
-  mk("digcap", "Digital Media / Video Capstone", "vapa", [12], "Produce a portfolio-grade short film or media campaign.", { pathway: "digital", tier: "Capstone", pre: ["dig3"], preText: "Advanced Digital Media", verified: false }),
-
-  // Humanities & Law (academic enrichment, not a CTE pathway)
-  mk("hum1", "Speech & Debate", "elective", [9], "Public speaking and competitive debate.", { pathway: "humanities", tier: "Introductory", verified: false }),
-  mk("hum2", "Yearbook / Journalism", "elective", [10], "Reporting, design and photography.", { pathway: "humanities", tier: "Concentrator", verified: false }),
-  mk("hum3", "AP Psychology", "elective", [11], "College-level study of behavior and research methods.", { w: "ap", pathway: "humanities", tier: "Concentrator", verified: false }),
-  mk("hum4", "ASB Leadership", "elective", [12], "Lead school events, service projects and Club Rush.", { pathway: "humanities", tier: "Capstone", verified: false }),
+  // Digital Arts & Video Production (Digital Arts or Media Arts track)
+  mk("dig1", "Digital Arts 1", "vapa", ALLG, "Layout, color, typography and digital illustration.", { num: "603", pathway: "digital", tier: "Introductory" }),
+  mk("dig2", "Digital Arts 2", "vapa", [10, 11, 12], "Continuing digital design and illustration.", { num: "604", pathway: "digital", tier: "Concentrator", pre: ["dig1"], preText: "Digital Arts 1" }),
+  mk("dig3", "Digital Arts 3 (Capstone)", "vapa", [11, 12], "Portfolio-grade digital design capstone.", { num: "605", pathway: "digital", tier: "Capstone", pre: ["dig2"], preText: "Digital Arts 2" }),
+  mk("med1", "Media Arts 1", "vapa", ALLG, "Video, photo and media fundamentals.", { num: "614", pathway: "digital", tier: "Introductory" }),
+  mk("med2", "Media Arts 2", "vapa", [10, 11, 12], "Camera, lighting, sound and editing workflow.", { num: "608", pathway: "digital", tier: "Concentrator", pre: ["med1"], preText: "Media Arts 1" }),
+  mk("med3", "Media Arts 3 (Capstone)", "vapa", [10, 11, 12], "Produce a portfolio-grade short film or media campaign.", { num: "609", pathway: "digital", tier: "Capstone", pre: ["med2"], preText: "Media Arts 2" }),
 ];
 
 export const COURSES: Record<string, Course> = Object.fromEntries(
@@ -271,9 +326,9 @@ export const PATHWAYS: Record<PathwayId, Pathway> = {
   },
   cs: {
     id: "cs", name: "Computer Science", cte: true, lean: "stem", vapa: false,
-    tagline: "Code, games and the AP sequence that colleges recognize.",
+    tagline: "Code, games, cybersecurity and the AP sequence colleges recognize.",
     careers: ["Software engineer", "Data scientist", "Game developer", "Cybersecurity analyst"],
-    seq: [step(9, "Introductory", "cse"), step(10, "Concentrator", "gamedes", "apcsp"), step(11, "Concentrator", "apcsa"), step(12, "Capstone", "appliedcs")],
+    seq: [step(9, "Introductory", "cse"), step(10, "Concentrator", "gamedes", "apcsp"), step(11, "Concentrator", "apcsa", "apcyber"), step(12, "Capstone", "appliedcs")],
   },
   engineering: {
     id: "engineering", name: "Engineering", cte: true, lean: "stem", vapa: false,
@@ -285,7 +340,7 @@ export const PATHWAYS: Record<PathwayId, Pathway> = {
     id: "business", name: "Business", cte: true, lean: "mixed", vapa: false,
     tagline: "Run a school enterprise, then communicate like a professional.",
     careers: ["Entrepreneur", "Marketing manager", "Financial analyst", "Operations manager"],
-    seq: [step(9, "Introductory", "introbiz"), step(10, "Concentrator", "sbe", "intlbiz"), step(11, "Concentrator", "tbc1"), step(12, "Capstone", "tbc2")],
+    seq: [step(9, "Introductory", "introbiz"), step(10, "Concentrator", "sbe", "intbiz"), step(11, "Concentrator", "tbc1", "mkt"), step(12, "Capstone", "tbc2", "entre")],
   },
   culinary: {
     id: "culinary", name: "Culinary Arts", cte: true, lean: "mixed", vapa: false,
@@ -295,21 +350,21 @@ export const PATHWAYS: Record<PathwayId, Pathway> = {
   },
   digital: {
     id: "digital", name: "Digital Arts & Video Production", cte: true, lean: "mixed", vapa: true,
-    tagline: "Design to broadcast, ending in a portfolio-grade capstone.",
+    tagline: "Choose Digital Arts or Media Arts: a three-course pathway ending in a capstone.",
     careers: ["Filmmaker", "Motion designer", "Graphic designer", "Producer"],
-    seq: [step(9, "Introductory", "dig1"), step(10, "Concentrator", "dig2"), step(11, "Concentrator", "dig3"), step(12, "Capstone", "digcap")],
+    seq: [step(9, "Introductory", "dig1", "med1"), step(10, "Concentrator", "dig2", "med2"), step(11, "Capstone", "dig3", "med3")],
   },
   performing: {
     id: "performing", name: "Dance & Performing Arts", cte: true, lean: "mixed", vapa: true,
-    tagline: "Band, Choir, Orchestra, Theater or Dance — four years of craft.",
+    tagline: "Band, Choir, Orchestra, Drama or Dance — four years of craft.",
     careers: ["Musician", "Actor", "Choreographer", "Music educator"],
     seq: [step(9, "Introductory", ...perf(1)), step(10, "Concentrator", ...perf(2)), step(11, "Concentrator", ...perf(3)), step(12, "Capstone", ...perf(4))],
   },
   humanities: {
     id: "humanities", name: "Humanities & Law", cte: false, lean: "humanities", vapa: false,
-    tagline: "An academic-enrichment track for debaters, writers and future lawyers.",
+    tagline: "An academic-enrichment track for debaters, writers and future lawyers (not an official CTE pathway).",
     careers: ["Attorney", "Teacher", "Journalist", "Public policy"],
-    seq: [step(9, "Introductory", "hum1"), step(10, "Concentrator", "hum2"), step(11, "Concentrator", "hum3"), step(12, "Capstone", "hum4")],
+    seq: [step(9, "Introductory", "law"), step(10, "Concentrator", "journ1"), step(11, "Concentrator", "appsych", "apsem"), step(12, "Capstone", "leadership", "apres")],
   },
 };
 export const PATHWAY_ORDER: PathwayId[] = ["biomed", "cs", "engineering", "business", "culinary", "digital", "performing", "humanities"];
@@ -361,9 +416,8 @@ export const QUIZ: QuizStep[] = [
     id: "math", multi: false,
     title: "Where is your math placement?", hint: "Your 8th-grade placement letter or counselor can confirm this.",
     options: [
-      { id: "m1", label: "Starting at Integrated Math 1", sub: "Standard 9th-grade placement." },
-      { id: "m2", label: "Starting at Integrated Math 2", sub: "Completed Math 1 / Algebra 1 in 8th grade." },
-      { id: "m3", label: "Starting at Integrated Math 3", sub: "Completed Math 1 and 2 before 9th grade." },
+      { id: "m1", label: "Starting at Math 1", sub: "Standard 9th-grade placement." },
+      { id: "m2", label: "Starting at Math 2", sub: "Completed Math 1 / Algebra 1 in 8th grade. You would take Math 2 Honors in 9th." },
     ],
   },
   {
@@ -381,6 +435,7 @@ export const QUIZ: QuizStep[] = [
     options: [
       { id: "spanish", label: "Spanish" },
       { id: "french", label: "French" },
+      { id: "chinese", label: "Chinese" },
       { id: "other", label: "Another language", sub: "Type it below — e.g. Punjabi, Hindi, Mandarin, Tagalog." },
       { id: "done", label: "Already covered outside school", sub: "You've studied or certified a language elsewhere (e.g. Kannada) and want that time free for other classes." },
     ],
@@ -426,13 +481,14 @@ export const COMMITMENT_HINT: Record<Commitment, string> = {
   Intensive: "5+ hrs/week in season",
 };
 export interface Club {
-  id: string; name: string; kind: "Academic team" | "Competition" | "Service" | "Leadership" | "Honor society" | "Cultural" | "Career (CTSO)";
-  blurb: string; pathways: PathwayId[]; commitment: Commitment; grades: number[];
-  tags: string[]; gain: string; join: string;
+  id: string; name: string; kind: string;
+  /** only the curated clubs have these; the rest come straight from the official roster */
+  blurb?: string; commitment?: Commitment; grades?: number[]; gain?: string; join?: string;
+  pathways: PathwayId[]; tags: string[]; advisor?: string | null;
 }
 const ALL = [9, 10, 11, 12];
 
-export const CLUBS: Club[] = [
+const CURATED: Club[] = [
   { id: "hosa", name: "HOSA — Future Health Professionals", kind: "Career (CTSO)", pathways: ["biomed"], commitment: "Moderate", grades: ALL, tags: ["compete", "serve"],
     blurb: "Health Occupations Students of America: compete in health-science events, earn CPR/First Aid credentials and serve patients' communities.",
     gain: "Competitive events, leadership titles and certifications that strengthen health-science applications.", join: "Ask your Biomedical teacher for the advisor and Club Rush table." },
@@ -481,6 +537,15 @@ export const CLUBS: Club[] = [
   { id: "asb", name: "ASB Leadership", kind: "Leadership", pathways: ["humanities", "business", "performing", "digital"], commitment: "Intensive", grades: [10, 11, 12], tags: ["lead", "create"],
     blurb: "Plan spirit weeks, dances and Club Rush; officers represent the student body.",
     gain: "Event management, budgeting and public speaking.", join: "Leadership is both a class and an application — ask the Leadership advisor about timelines." },
+];
+
+/** Official roster, enriched with our written guidance where we have it. ASB Leadership is a class, not a club, so it stays curated-only. */
+export const CLUBS: Club[] = [
+  ...OFFICIAL_CLUBS.map((o): Club => {
+    const c = CURATED.find((x) => x.id === o.id);
+    return { ...(c ?? {}), ...o, advisor: o.advisor, blurb: c?.blurb, gain: c?.gain, join: c?.join ?? "Ask the advisor, or visit the club's table at Club Rush / Club Fair." };
+  }),
+  ...CURATED.filter((c) => c.id === "asb"),
 ];
 
 export const COMMUNITY: { title: string; pathways: PathwayId[]; desc: string }[] = [
@@ -544,30 +609,41 @@ export const ATHLETICS_NOTE =
 
 /* ───────────────────────────── Club-founding guide ───────────────────────────── */
 
+/** Based on the MHHS Club Handbook. Deadlines and forms change each year, so always confirm with Leadership / the ASB office. */
 export const CLUB_STEPS: { title: string; body: string; checklist: string[] }[] = [
-  { title: "Find your 'why' and one real gap", body: "Check the Club Rush list first. A new club works best when it fills a gap or goes deeper than an existing one.",
-    checklist: ["List 3 existing clubs that are close to your idea", "Write one sentence on what makes yours different", "Name 5 classmates who would show up"] },
-  { title: "Recruit a certificated staff advisor", body: "ASB rules require a certificated staff member to supervise meetings. Pitch it in person: the purpose, a meeting schedule and a time estimate.",
-    checklist: ["Ask a teacher connected to your topic", "Bring a one-page pitch", "Agree on a meeting room and day"] },
-  { title: "Draft your club constitution", body: "Keep it to one page: purpose, membership, officer roles, meeting frequency, how decisions are made and how money is handled.",
-    checklist: ["Purpose statement", "Officer roles and election method", "Meeting schedule", "Membership rules", "Fundraising and money policy"] },
-  { title: "Submit your application to ASB / Leadership", body: "Turn in the club application, constitution and advisor signature to ASB Leadership. Get the current forms and deadlines from them.",
-    checklist: ["Get the current application from Leadership", "Collect advisor signature", "Submit by the posted deadline", "Ask what they need for approval (e.g., minimum officers)"] },
-  { title: "Recruit at Club Rush", body: "Once approved, get a table at Club Rush: a bold sign, a sign-up QR code and a reason to join in one sentence.",
-    checklist: ["Make a poster and sign-up sheet", "Prepare a 10-second pitch", "Hold a first meeting within two weeks"] },
-  { title: "Run it well", body: "Keep meetings short, document everything, and plan one visible event per semester. Train your successor before graduating.",
-    checklist: ["Keep attendance and minutes", "Plan one event per semester", "Choose and train successors"] },
+  { title: "Check the calendar and the existing list", body: "New clubs are only accepted at the start of the school year, before a posted deadline. Check the official club list first: a new club works best when it fills a real gap.",
+    checklist: ["Ask Leadership for this year's new-club deadline", "List the existing clubs closest to your idea", "Write one sentence on how yours is different", "Name classmates who would actually show up"] },
+  { title: "Recruit a certificated staff advisor", body: "Every club needs a certificated MHHS staff advisor. Pitch the purpose, a meeting schedule and the time you expect them to be present.",
+    checklist: ["Ask a teacher connected to your topic", "Bring a one-page pitch", "Agree on a meeting room, day and time"] },
+  { title: "Line up at least 4 officers", body: "The handbook asks for at least four officers, and officers must keep a 2.0 GPA. Clubs must be open to all students.",
+    checklist: ["Name 4+ officers (e.g. President, Vice President, Secretary, Treasurer)", "Confirm each keeps a 2.0 GPA", "Agree that membership is open to every MHHS student"] },
+  { title: "Write the application packet", body: "The packet is a constitution (Articles I–VIII), a budget, a club synopsis and a proposal: why the school needs the club, how it differs from existing ones, and your plan.",
+    checklist: ["Constitution (use the template below)", "Budget and how you will raise money", "Club synopsis", "Proposal: why MHHS needs it, how it is different, your plan", "Advisor signature"] },
+  { title: "Submit to Leadership and get approved", body: "Turn the packet in by the deadline. Once approved, ask the ASB bookkeeper how your club account works.",
+    checklist: ["Get the current forms from Leadership", "Submit before the deadline", "Ask what else is needed for approval", "Meet the ASB bookkeeper about your club account"] },
+  { title: "Recruit at Club Rush / Club Fair", body: "A table, a bold sign, a sign-up QR code and a one-sentence reason to join. Clubs also renew every year before Club Fair.",
+    checklist: ["Poster and sign-up sheet", "A 10-second pitch", "First meeting within two weeks"] },
+  { title: "Run it by the rules", body: "Meet at least monthly and turn in meeting minutes every month. Plan ahead for money and events: fundraisers need about 4 weeks of notice, purchase orders about 2 weeks, and facility requests about 30 days.",
+    checklist: ["Meet at least monthly and submit minutes monthly", "Request fundraisers ~4 weeks ahead, purchase orders ~2 weeks, facilities ~30 days", "No raffles or games of chance (illegal); check food-sale limits first", "Send mass emails through your advisor; social media only with advisor monitoring", "Renew before next year's Club Fair and train your successor"] },
 ];
 
-export const CONSTITUTION_TEMPLATE = `[CLUB NAME] — CONSTITUTION
-1. Purpose:
-2. Advisor:
-3. Membership: open to all MHHS students in good standing
-4. Officers: President, Vice President, Secretary, Treasurer (elected each spring)
-5. Meetings: [day / time / room], at least twice a month
-6. Decisions: majority vote of members present
-7. Money: all funds are held through ASB; no cash is kept by officers
-8. Amendments: by two-thirds vote of members`;
+/** MHHS service-hours guidelines used by many clubs (confirm current rules with the school). */
+export const SERVICE_HOURS_NOTES: string[] = [
+  "Service must be for a non-profit or community cause, not for a job or a family business.",
+  "A school team or club can count at most about 5 hours of service-learning.",
+  "You cannot create your own non-profit to earn hours.",
+  "Hours start counting after the first day of freshman year. Keep dates, a description and your supervisor's contact, and get your advisor's sign-off.",
+];
+
+export const CONSTITUTION_TEMPLATE = `[CLUB NAME] — CONSTITUTION  (Articles I–VIII; match the current MHHS form)
+Article I   – Name: 
+Article II  – Purpose: why this club exists and how it is different from existing clubs
+Article III – Advisor: [certificated MHHS staff member]
+Article IV  – Membership: open to all MHHS students
+Article V   – Officers: at least four (e.g. President, Vice President, Secretary, Treasurer); each keeps a 2.0 GPA; election method:
+Article VI  – Meetings: at least monthly at [day / time / room]; minutes submitted every month
+Article VII – Money: all funds go through ASB; fundraisers requested ~4 weeks ahead; no raffles or games of chance
+Article VIII – Amendments and renewal: amend by two-thirds vote; renew every year before Club Fair`;
 
 export interface Playbook {
   certs: string[]; community: string[]; competitions: string[]; college: string[];

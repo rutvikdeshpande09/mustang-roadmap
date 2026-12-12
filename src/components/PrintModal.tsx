@@ -6,14 +6,15 @@ import { CATS, Grade, PATHWAYS, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import { Plan, PlanKind, Profile, analyze, gradeStats, planAsText, resolved, sumCredits } from "@/lib/planner";
 
 const GRADES: Grade[] = [9, 10, 11, 12];
-const LABEL: Record<PlanKind, string> = { balanced: "Option A — Balanced / Standard A–G", rigor: "Option B — Accelerated / High-Rigor" };
+const LABEL: Record<PlanKind, string> = { balanced: "Option A — Balanced / Standard A–G", rigor: "Option B — Accelerated / High-Rigor", mine: "My plan" };
 
 export default function PrintModal({ plans, overrides, profile, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; profile: Profile; onClose: () => void }) {
   const [name, setName] = useState("");
   const [both, setBoth] = useState(true);
   const [which, setWhich] = useState<PlanKind>("balanced");
   const [copied, setCopied] = useState(false);
-  const kinds: PlanKind[] = both ? ["balanced", "rigor"] : [which];
+  const hasMine = plans.mine.slots.length > 0;
+  const kinds: PlanKind[] = both ? (["balanced", "rigor", ...(hasMine ? ["mine"] : [])] as PlanKind[]) : [which];
   const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 
   const copy = async () => {
@@ -27,10 +28,10 @@ export default function PrintModal({ plans, overrides, profile, onClose }: { pla
         <div className="no-print flex flex-wrap items-center gap-3 border-b border-line p-4">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Student name (optional)" aria-label="Student name"
             className="min-w-[200px] flex-1 rounded-full border border-line bg-paper px-4 py-2 text-[14px] outline-none focus:border-navy" />
-          <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={both} onChange={(e) => setBoth(e.target.checked)} /> Both plans</label>
+          <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={both} onChange={(e) => setBoth(e.target.checked)} /> All plans</label>
           {!both && (
             <select value={which} onChange={(e) => setWhich(e.target.value as PlanKind)} aria-label="Plan to print" className="rounded-full border border-line bg-paper px-3 py-2 text-[13px]">
-              <option value="balanced">Balanced</option><option value="rigor">High-Rigor</option>
+              <option value="balanced">Balanced</option><option value="rigor">High-Rigor</option>{hasMine && <option value="mine">My plan</option>}
             </select>
           )}
           <button className="btn-ghost" onClick={copy}><Copy size={14} /> {copied ? "Copied" : "Copy as text"}</button>

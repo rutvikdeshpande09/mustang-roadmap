@@ -1,8 +1,8 @@
 import { COURSES, GRAD_REQS, PATHWAYS, SCHEDULE_RULES, PathwayId } from "@/data/mhhsData";
-import { Profile, applyEdits, buildPlan, resolved, topPathways, analyze } from "./planner";
+import { ImportedPlan, Profile, applyEdits, buildImported, buildPlan, resolved, topPathways, analyze } from "./planner";
 
 /** Compact, anonymous summary of the student's answers and plans, sent with advisor questions. */
-export function buildContext(profile: Profile | null, overrides: Record<string, string>, pathway: PathwayId | null): string {
+export function buildContext(profile: Profile | null, overrides: Record<string, string>, pathway: PathwayId | null, imported: ImportedPlan | null = null): string {
   if (!profile) return "The student has not taken the quiz yet.";
   const active = pathway ?? topPathways(profile)[0];
   const lines = [
@@ -17,6 +17,15 @@ export function buildContext(profile: Profile | null, overrides: Record<string, 
     for (const g of [9, 10, 11, 12]) {
       const names = resolved(plan, overrides).filter((r) => r.slot.grade === g).map((r) => r.course.name + (r.course.weight === "ap" ? " (AP)" : r.course.weight === "honors" ? " (H)" : ""));
       lines.push(`  Grade ${g}: ${names.join("; ")}`);
+    }
+  }
+  if (imported) {
+    const plan = applyEdits(buildImported(imported, active), overrides);
+    const a = analyze(plan, overrides);
+    lines.push(`\nThe student's OWN plan (uploaded from a screenshot and edited; ${a.total} credits; graduation ${a.gradOK ? "met" : "NOT met"}; A-G ${a.agOK ? "met" : "gap"}). Review this one when asked to review "my plan":`);
+    for (const g of [9, 10, 11, 12]) {
+      const names = resolved(plan, overrides).filter((r) => r.slot.grade === g).map((r) => r.course.name + (r.course.weight === "ap" ? " (AP)" : r.course.weight === "honors" ? " (H)" : ""));
+      lines.push(`  Grade ${g}: ${names.join("; ") || "(none)"}`);
     }
   }
   return lines.join("\n");
