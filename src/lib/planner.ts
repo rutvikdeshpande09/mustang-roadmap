@@ -4,7 +4,15 @@ import {
   PathwayId, QUIZ, SCHEDULE_RULES, CLUBS, Club,
 } from "@/data/mhhsData";
 
-export type PlanKind = "balanced" | "rigor" | "mine";
+export type GenKind = "basic" | "balanced" | "rigor";
+export type PlanKind = GenKind | "mine";
+/** Honors/AP classes per year each option is built around. (MHHS suggests about 2 as a typical load.) */
+export const WEIGHT_CAPS: Record<PlanKind, Record<number, number>> = {
+  basic: { 9: 2, 10: 2, 11: 2, 12: 2 },
+  balanced: { 9: 3, 10: 3, 11: 4, 12: 4 },
+  rigor: { 9: 3, 10: 4, 11: 5, 12: 5 },
+  mine: { 9: 5, 10: 5, 11: 5, 12: 5 },
+};
 export type SlotCat =
   | "english" | "math" | "science" | "history" | "bundle" | "pe" | "health"
   | "language" | "pathway" | "open";
@@ -67,22 +75,22 @@ const T7: Record<Grade, Spec[]> = {
 
 /** [base, weighted-upgrade|null] per grade 9..12 (index 0..3) */
 type Pair = [string, string | null];
-function mathSeq(placement: string, kind: "balanced" | "rigor"): (Pair | null)[] {
+function mathSeq(placement: string, kind: GenKind): (Pair | null)[] {
   const bal: Record<string, (Pair | null)[]> = {
-    m1: [["math1", null], ["math2", null], ["math3", null], null],
-    m2: [["math2h", null], ["math3", null], ["precalc", null], null],
+    m1: [["math1", null], ["math2", "math2h"], ["math3", "math3h"], null],
+    m2: [["math2h", null], ["math3", "math3h"], ["precalc", null], null],
   };
   const rig: Record<string, Pair[]> = {
-    m1: [["math1", null], ["math2", "math2h"], ["math3", "math3h"], ["precalc", null]],
-    m2: [["math2h", null], ["math3", "math3h"], ["precalc", null], ["apcalcab", null]],
+    m1: [["math1", null], ["math2h", null], ["math3h", null], ["precalc", null]],
+    m2: [["math2h", null], ["math3h", null], ["precalc", null], ["apcalcab", null]],
   };
   if (placement === "m3") placement = "m2"; // Math 3 is not offered in 9th grade
-  return (kind === "balanced" ? bal : rig)[placement] ?? bal.m1;
+  return (kind === "rigor" ? rig : bal)[placement] ?? bal.m1;
 }
 
 function isWeighted(id: string) { return COURSES[id].weight !== "regular"; }
 
-export function buildPlan(kind: "balanced" | "rigor", profile: Profile, pathwayId: PathwayId): Plan {
+export function buildPlan(kind: GenKind, profile: Profile, pathwayId: PathwayId): Plan {
   const pathway = PATHWAYS[pathwayId];
   const rigor = kind === "rigor";
   const seven = rigor && profile.workload !== "light";
@@ -92,7 +100,10 @@ export function buildPlan(kind: "balanced" | "rigor", profile: Profile, pathwayI
   const variant = ["band", "choir", "orch", "theater", "dance"].includes(profile.creative) ? profile.creative : "theater";
 
   // science: sequential picks for the 3rd/4th year
-  const sciPrefs = pathway.lean === "stem" ? ["physics", "earth"] : ["earth", "physics"];
+  const sciPrefs = rigor
+    ? pathwayId === "biomed" ? ["apbio", "apchem"] : pathway.lean === "stem" ? ["physics", "apchem"] : ["apes", "apbio"]
+    : kind === "balanced" ? (pathway.lean === "stem" ? ["physics", "apes"] : ["earth", "apes"])
+    : pathway.lean === "stem" ? ["physics", "earth"] : ["earth", "physics"];
   const sci3 = sciPrefs[0], sci4 = sciPrefs[1];
 
   // language years: with 7 periods start in 10th, otherwise 11th
@@ -139,7 +150,7 @@ export function buildPlan(kind: "balanced" | "rigor", profile: Profile, pathwayI
           if (!step) { base = nextOpen(g); up = COURSES[base].upgrade ?? null; break; } // pathway has no course this year
           let opts = step.options;
           if (pathwayId === "performing") opts = opts.filter((o) => o.startsWith(variant));
-          base = rigor ? opts.filter(isWeighted).slice(-1)[0] ?? opts[0] : opts[0];
+          base = kind !== "basic" ? opts.filter(isWeighted).slice(-1)[0] ?? opts[0] : opts[0];
           break;
         }
         case "open": {
@@ -152,12 +163,12 @@ export function buildPlan(kind: "balanced" | "rigor", profile: Profile, pathwayI
       }
       const slot: Slot = { id: `${g}-${spec.cat}-${n}`, grade: g, cat: spec.cat, label: spec.label, courseId: base, seventh: spec.seventh };
       slots.push(slot);
-      if (rigor && up && !isWeighted(base)) upgradeCandidates[g].push({ slot, up });
+      if (up && !isWeighted(base)) upgradeCandidates[g].push({ slot, up });
     }
   }
 
-  // Rigor: apply upgrades by priority until the 2-per-year cap is reached
-  if (rigor) {
+  // Apply Honors/AP upgrades by priority until this option's per-year weight target is reached
+  {
     const order: SlotCat[] = pathway.lean === "humanities"
       ? ["english", "history", "language", "math", "science", "open"]
       : pathway.lean === "stem"
@@ -167,8 +178,17 @@ export function buildPlan(kind: "balanced" | "rigor", profile: Profile, pathwayI
       let count = slots.filter((s) => s.grade === g && isWeighted(s.courseId)).length;
       const cands = upgradeCandidates[g].sort((a, b) => order.indexOf(a.slot.cat) - order.indexOf(b.slot.cat));
       for (const c of cands) {
-        if (count >= SCHEDULE_RULES.maxWeightedPerYear) break;
+        if (count >= WEIGHT_CAPS[kind][g]) break;
         c.slot.courseId = c.up; count++;
+      }
+      // still below target: swap generic electives for AP electives (AP Psychology, AP Human Geography, AP Seminar)
+      if (kind !== "basic") {
+        const generic = new Set(["psych", "leadership", "online", "yearbook", "stats"]);
+        const apPool = ["appsych", "aphg", "apsem"].filter((id) => COURSES[id].grades.includes(g) && !slots.some((s) => s.courseId === id));
+        for (const s of slots.filter((x) => x.grade === g && x.cat === "open" && generic.has(x.courseId))) {
+          if (count >= WEIGHT_CAPS[kind][g] || !apPool.length) break;
+          s.courseId = apPool.shift()!; count++;
+        }
       }
     }
   }
@@ -217,7 +237,8 @@ export function gradeStats(plan: Plan, overrides: Record<string, string>, grade:
   const courses = ss.map((s) => courseOf(overrides[`${plan.kind}:${s.id}`] ?? s.courseId));
   const credits = courses.reduce((a, c) => a + sumCredits(c), 0);
   const weighted = courses.filter((c) => c.weight !== "regular").length;
-  return { credits, weighted, periods: ss.length, over: weighted > SCHEDULE_RULES.maxWeightedPerYear };
+  const cap = WEIGHT_CAPS[plan.kind][grade];
+  return { credits, weighted, periods: ss.length, cap, over: weighted > cap };
 }
 export const sumCredits = (c: Course) => Object.values(c.credits).reduce((a, b) => a + (b ?? 0), 0);
 
@@ -322,7 +343,7 @@ export function matchClubs(profile: Profile): (Club & { score: number; why?: str
 /* ─────────── Export helpers ─────────── */
 
 export function planAsText(plan: Plan, overrides: Record<string, string>, name: string): string {
-  const lines = [`${name || "Student"} — MHHS 4-Year Plan (${plan.kind === "balanced" ? "Balanced / A–G" : plan.kind === "mine" ? "My plan" : "Accelerated / High-Rigor"})`, `Pathway: ${PATHWAYS[plan.pathway].name}`, ""];
+  const lines = [`${name || "Student"} — MHHS 4-Year Plan (${plan.kind === "basic" ? "Essentials / A–G" : plan.kind === "balanced" ? "Balanced" : plan.kind === "mine" ? "My plan" : "High-Rigor"})`, `Pathway: ${PATHWAYS[plan.pathway].name}`, ""];
   for (const g of [9, 10, 11, 12] as Grade[]) {
     lines.push(`Grade ${g}`);
     resolved(plan, overrides).filter((x) => x.slot.grade === g).forEach((x, i) => {

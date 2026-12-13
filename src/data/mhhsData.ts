@@ -426,7 +426,7 @@ export const QUIZ: QuizStep[] = [
     options: [
       { id: "light", label: "Room to breathe", sub: "Sports, family and sleep come first." },
       { id: "steady", label: "Challenge me in a few places", sub: "One or two honors/AP classes in the right years." },
-      { id: "heavy", label: "I'm aiming for competitive colleges", sub: "Up to two Honors/AP a year, plus a 7th class." },
+      { id: "heavy", label: "I'm aiming for competitive colleges", sub: "Up to 3–5 Honors/AP a year, plus a 7th class in the High-Rigor plan." },
     ],
   },
   {

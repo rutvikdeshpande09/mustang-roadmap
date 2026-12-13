@@ -10,7 +10,7 @@ import { localAnswer } from "@/lib/localAnswer";
 interface Msg { role: "user" | "assistant"; content: string }
 const SUGGEST = [
   "Review my plan — what would you change?",
-  "Which plan fits me better, Balanced or High-Rigor?",
+  "Which plan fits me best: Essentials, Balanced or High-Rigor?",
   "How can what I already do help me stand out?",
   "Is my schedule too heavy?",
 ];
@@ -69,7 +69,7 @@ export default function Advisor({ profile, overrides, pathway, imported }: { pro
               {msgs.length === 0 && (
                 <>
                   <p className="text-[13.5px] leading-relaxed text-slate2">
-                    {profile ? "I can see your quiz answers and both plans, so ask me anything about them." : "Take the quiz first for personalized advice — or ask a general question."}
+                    {profile ? "I can see your quiz answers and all three plans, so ask me anything about them." : "Take the quiz first for personalized advice — or ask a general question."}
                   </p>
                   <div className="flex flex-wrap gap-2">{SUGGEST.map((s) => <button key={s} className="chip text-left" onClick={() => send(s)}>{s}</button>)}</div>
                 </>

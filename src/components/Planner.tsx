@@ -41,7 +41,7 @@ function Intro({ onStart, onImport }: { onStart: () => void; onImport: () => voi
     ["230", "credits to graduate"],
     ["6 + Flex", "classes a day · 7th optional"],
     ["C+", "needed for A–G and to advance in a pathway"],
-    ["2", "Honors/AP classes per year, max recommended"],
+    ["3", "plans: Essentials, Balanced, High-Rigor"],
   ];
   return (
     <div>
@@ -54,7 +54,7 @@ function Intro({ onStart, onImport }: { onStart: () => void; onImport: () => voi
             <motion.span className="block" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}>on purpose.</motion.span>
           </h1>
           <p className="mt-8 max-w-[50ch] text-[17px] leading-relaxed text-slate2">
-            Answer seven short questions. Get two Mountain House High School plans for grades 9–12 — one balanced, one high-rigor — built around your interests, your math placement and the rules that actually decide graduation and college eligibility.
+            Answer a few short questions. Get three Mountain House High School plans for grades 9–12 (essentials, balanced and high-rigor) built around your interests, your math placement and the rules that actually decide graduation and college eligibility.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <button className="btn-navy text-[15px]" onClick={onStart}>Start the quiz <ArrowRight size={16} /></button>
@@ -142,7 +142,7 @@ function Results({ profile, onContinue }: { profile: Profile; onContinue: () => 
       </motion.ul>
       {!top.length && <p className="mt-8 max-w-[56ch] text-slate2">You didn&apos;t pick a favorite yet — that&apos;s fine. We&apos;ll use the academic Humanities track as a flexible default; switch pathways any time.</p>}
       <p className="mt-6 text-[13px] text-slate2">You can switch to any pathway on the next screen — these are suggestions, not a commitment.</p>
-      <button className="btn-navy mt-8" onClick={onContinue}>See my two plans <ArrowRight size={16} /></button>
+      <button className="btn-navy mt-8" onClick={onContinue}>See my plans <ArrowRight size={16} /></button>
     </section>
   );
 }

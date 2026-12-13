@@ -12,7 +12,7 @@ import { analyzeBackground } from "@/lib/insights";
 
 type View = PlanKind | "compare";
 const GRADES: Grade[] = [9, 10, 11, 12];
-const PLAN_NAME: Record<PlanKind, string> = { balanced: "Balanced · A–G", rigor: "High-Rigor", mine: "My plan" };
+const PLAN_NAME: Record<PlanKind, string> = { basic: "Essentials", balanced: "Balanced", rigor: "High-Rigor", mine: "My plan" };
 
 interface Props {
   profile: Profile; overrides: Record<string, string>; setOverrides: (v: Record<string, string> | ((p: Record<string, string>) => Record<string, string>)) => void;
@@ -24,12 +24,13 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
   const tops = useMemo(() => topPathways(profile), [profile]);
   const active = pathway ?? tops[0];
   const plans: Record<PlanKind, Plan> = useMemo(() => ({
+    basic: applyEdits(buildPlan("basic", profile, active), overrides),
     balanced: applyEdits(buildPlan("balanced", profile, active), overrides),
     rigor: applyEdits(buildPlan("rigor", profile, active), overrides),
     mine: applyEdits(buildImported(imported ?? {}, active), overrides),
   }), [profile, active, overrides, imported]);
-  const [view, setView] = useState<View>(imported ? "mine" : "balanced");
-  useEffect(() => { if (!imported && view === "mine") setView("balanced"); }, [imported, view]);
+  const [view, setView] = useState<View>(imported ? "mine" : "basic");
+  useEffect(() => { if (!imported && view === "mine") setView("basic"); }, [imported, view]);
   const [selected, setSelected] = useState<{ kind: PlanKind; slotId: string } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [focus, setFocus] = useState<CatKey | null>(null);
@@ -74,7 +75,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
     setSelected(null);
   };
 
-  const kinds: PlanKind[] = view === "compare" ? ["balanced", "rigor"] : [view];
+  const kinds: PlanKind[] = view === "compare" ? ["basic", "balanced", "rigor"] : [view];
   const selPlan = selected ? plans[selected.kind] : null;
   const selSlot = selPlan?.slots.find((s) => s.id === selected?.slotId) ?? null;
 
@@ -113,7 +114,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
       {/* Plan toggle */}
       <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
         <div role="tablist" aria-label="Plan option" className="relative inline-flex rounded-full border border-line bg-white p-1">
-          {([...(imported ? [["mine", "My plan"]] : []), ["balanced", "Option A · Balanced"], ["rigor", "Option B · High-Rigor"], ["compare", "Compare"]] as [View, string][]).map(([v, label]) => (
+          {([...(imported ? [["mine", "My plan"]] : []), ["basic", "Option A · Essentials"], ["balanced", "Option B · Balanced"], ["rigor", "Option C · High-Rigor"], ["compare", "Compare"]] as [View, string][]).map(([v, label]) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
               className={`relative z-10 rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${view === v ? "text-white" : "text-slate2 hover:text-ink"}`}>
               {view === v && <motion.span layoutId="planpill" className="absolute inset-0 -z-10 rounded-full bg-navy" transition={{ type: "spring", stiffness: 420, damping: 36 }} />}
@@ -125,10 +126,12 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
           {view === "mine"
             ? "The classes from your upload. Click any course to swap, remove or add classes, then check the ledger and ask the advisor for a review."
             : view === "rigor"
-            ? `Honors, AP and capstone courses, capped at ${SCHEDULE_RULES.maxWeightedPerYear} weighted classes per year${profile.workload !== "light" ? " and a 7th class in grades 10–12" : ""}.`
+            ? `The most challenging path: up to 3–5 Honors/AP classes a year, like Honors Chemistry, AP Calculus and AP sciences${profile.workload !== "light" ? ", plus a 7th class in grades 10–12" : ""}. Check the fit with your counselor.`
             : view === "balanced"
-              ? "Meets MHHS graduation and UC/CSU A–G requirements without a 7th class or extra weight."
-              : "Courses that differ between the two plans are shown in bold; squares use the colour key."}
+              ? "A strong middle path: 3–4 Honors/AP classes a year in your strongest subjects, on a standard 6-class schedule."
+              : view === "basic"
+                ? "The essentials: meets MHHS graduation and UC/CSU A–G requirements with about 2 Honors/AP classes a year, MHHS's suggested load."
+                : "Courses that differ between the plans are shown in bold; squares use the colour key."}
         </p>
       </div>
 
@@ -189,11 +192,11 @@ function PlanGrid({ plan, overrides, profile, onSelect, selectedId, focus, onAdd
                     <div><span className="text-ink">{st.credits}</span> cr · {st.periods} cls</div>
                     <div className={st.over ? "font-semibold text-warn" : ""}>
                       {st.over && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" aria-hidden />}
-                      {st.weighted}/{SCHEDULE_RULES.maxWeightedPerYear} H·AP
+                      {st.weighted}/{st.cap} H·AP
                     </div>
                   </div>
                 </div>
-                {st.over && <p role="alert" className="mb-2 rounded-md bg-[#F7E5DF] px-2 py-1.5 text-[11.5px] leading-snug text-warn">MHHS recommends at most {SCHEDULE_RULES.maxWeightedPerYear} Honors/AP classes a year.</p>}
+                {st.over && <p role="alert" className="mb-2 rounded-md bg-[#F7E5DF] px-2 py-1.5 text-[11.5px] leading-snug text-warn">That's more Honors/AP than this option is built around ({st.cap}). MHHS suggests about {SCHEDULE_RULES.maxWeightedPerYear} a year as a typical load.</p>}
                 <div className="space-y-2">
                   {rows.filter((r) => r.slot.grade === g).map(({ slot, course }) => (
                     <SlotCard key={slot.id} slot={slot} course={course} kind={plan.kind} dim={!!focus && catOf(slot.cat === "pathway", course.dept) !== focus}
@@ -327,37 +330,39 @@ function Ledger({ plan, overrides, title }: { plan: Plan; overrides: Record<stri
 /* ───────────────────────── Compare ───────────────────────── */
 
 function CompareTable({ plans, overrides }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string> }) {
-  const bal = resolved(plans.balanced, overrides), rig = resolved(plans.rigor, overrides);
+  const cols = (["basic", "balanced", "rigor"] as const).map((k) => resolved(plans[k], overrides));
+  const head = ["A · Essentials", "B · Balanced", "C · High-Rigor"];
   return (
-    <div className="overflow-hidden rounded-[12px] border border-line bg-card">
-      <div className="grid grid-cols-[56px_1fr_1fr] border-b border-ink bg-paper text-[12px]">
-        <div className="p-3" />
-        <div className="p-3 font-semibold text-navy">Option A · Balanced</div>
-        <div className="p-3 font-semibold text-navy">Option B · High-Rigor</div>
+    <div className="overflow-x-auto rounded-[12px] border border-line bg-card">
+      <div className="min-w-[640px]">
+        <div className="grid grid-cols-[48px_1fr_1fr_1fr] border-b border-ink bg-paper text-[12px]">
+          <div className="p-3" />
+          {head.map((h) => <div key={h} className="p-3 font-semibold text-navy">{h}</div>)}
+        </div>
+        {GRADES.map((g) => {
+          const lists = cols.map((c) => c.filter((r) => r.slot.grade === g));
+          const sets = lists.map((l) => new Set(l.map((r) => r.course.id)));
+          return (
+            <motion.div key={g} layout className="grid grid-cols-[48px_1fr_1fr_1fr] border-b border-line last:border-b-0">
+              <div className="display p-3 text-[30px] leading-none text-navy">{g}</div>
+              {lists.map((list, idx) => (
+                <ul key={idx} className="space-y-1.5 border-l border-line p-3">
+                  {list.map(({ slot, course }) => {
+                    const diff = sets.some((st) => !st.has(course.id)); // not in every option
+                    return (
+                      <li key={slot.id} className="flex items-start gap-2 text-[13px] leading-snug">
+                        <span aria-hidden className="mt-[6px] h-2 w-2 shrink-0 rounded-[2px]" style={{ background: CATS[catOf(slot.cat === "pathway", course.dept)].color, opacity: diff ? 1 : 0.45 }} />
+                        <span className={diff ? "font-semibold" : "text-slate2"}>{course.name}</span>
+                        <WeightTag w={course.weight} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              ))}
+            </motion.div>
+          );
+        })}
       </div>
-      {GRADES.map((g) => {
-        const L = bal.filter((r) => r.slot.grade === g), R = rig.filter((r) => r.slot.grade === g);
-        const lNames = new Set(L.map((r) => r.course.id)), rNames = new Set(R.map((r) => r.course.id));
-        return (
-          <motion.div key={g} layout className="grid grid-cols-[56px_1fr_1fr] border-b border-line last:border-b-0">
-            <div className="display p-3 text-[30px] leading-none text-navy">{g}</div>
-            {[[L, rNames], [R, lNames]].map(([list, other], idx) => (
-              <ul key={idx} className="space-y-1.5 border-l border-line p-3">
-                {(list as typeof L).map(({ slot, course }) => {
-                  const diff = !(other as Set<string>).has(course.id);
-                  return (
-                    <li key={slot.id} className="flex items-start gap-2 text-[13px] leading-snug">
-                      <span aria-hidden className="mt-[6px] h-2 w-2 shrink-0 rounded-[2px]" style={{ background: CATS[catOf(slot.cat === "pathway", course.dept)].color, opacity: diff ? 1 : 0.45 }} />
-                      <span className={diff ? "font-semibold" : "text-slate2"}>{course.name}</span>
-                      <WeightTag w={course.weight} />
-                    </li>
-                  );
-                })}
-              </ul>
-            ))}
-          </motion.div>
-        );
-      })}
     </div>
   );
 }

@@ -6,15 +6,15 @@ import { CATS, Grade, PATHWAYS, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import { Plan, PlanKind, Profile, analyze, gradeStats, planAsText, resolved, sumCredits } from "@/lib/planner";
 
 const GRADES: Grade[] = [9, 10, 11, 12];
-const LABEL: Record<PlanKind, string> = { balanced: "Option A — Balanced / Standard A–G", rigor: "Option B — Accelerated / High-Rigor", mine: "My plan" };
+const LABEL: Record<PlanKind, string> = { basic: "Option A — Essentials / Standard A–G", balanced: "Option B — Balanced", rigor: "Option C — High-Rigor", mine: "My plan" };
 
 export default function PrintModal({ plans, overrides, profile, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; profile: Profile; onClose: () => void }) {
   const [name, setName] = useState("");
   const [both, setBoth] = useState(true);
-  const [which, setWhich] = useState<PlanKind>("balanced");
+  const [which, setWhich] = useState<PlanKind>("basic");
   const [copied, setCopied] = useState(false);
   const hasMine = plans.mine.slots.length > 0;
-  const kinds: PlanKind[] = both ? (["balanced", "rigor", ...(hasMine ? ["mine"] : [])] as PlanKind[]) : [which];
+  const kinds: PlanKind[] = both ? (["basic", "balanced", "rigor", ...(hasMine ? ["mine"] : [])] as PlanKind[]) : [which];
   const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 
   const copy = async () => {
@@ -31,7 +31,7 @@ export default function PrintModal({ plans, overrides, profile, onClose }: { pla
           <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={both} onChange={(e) => setBoth(e.target.checked)} /> All plans</label>
           {!both && (
             <select value={which} onChange={(e) => setWhich(e.target.value as PlanKind)} aria-label="Plan to print" className="rounded-full border border-line bg-paper px-3 py-2 text-[13px]">
-              <option value="balanced">Balanced</option><option value="rigor">High-Rigor</option>{hasMine && <option value="mine">My plan</option>}
+              <option value="basic">Essentials</option><option value="balanced">Balanced</option><option value="rigor">High-Rigor</option>{hasMine && <option value="mine">My plan</option>}
             </select>
           )}
           <button className="btn-ghost" onClick={copy}><Copy size={14} /> {copied ? "Copied" : "Copy as text"}</button>
