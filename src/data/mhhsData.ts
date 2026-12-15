@@ -82,7 +82,7 @@ export const GRAD_REQS: {
 }[] = [
   { id: "english", label: "English", grad: "4 years", ag: "4 years", credits: 40 },
   { id: "math", label: "Math", grad: "2 years through Math 1B+", ag: "3 years through Math 3 (4 recommended)", credits: 20 },
-  { id: "science", label: "Science", grad: "3 years, Life & Physical", ag: "2 years of lab science (3 recommended)", credits: 30 },
+  { id: "science", label: "Science", grad: "3 years: 2 Physical + 1 Life science", ag: "2 years of lab science (3 recommended)", credits: 30 },
   { id: "history", label: "History / Social Science", grad: "3.5 years", ag: "2 years", credits: 35 },
   { id: "language", label: "World Language or VAPA", grad: "1 year (or VAPA)", ag: "2 years, same language (3 recommended)", credits: 10 },
   { id: "vapa", label: "Visual & Performing Arts", grad: "1 year", ag: "1 year", credits: 0 },

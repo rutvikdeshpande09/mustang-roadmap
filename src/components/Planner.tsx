@@ -41,7 +41,7 @@ function Intro({ onStart, onImport }: { onStart: () => void; onImport: () => voi
   const facts: [string, string][] = [
     ["230", "credits to graduate"],
     ["6", "classes a day (a 7th is optional)"],
-    ["C+", "grade you need to count for college (A–G)"],
+    ["C", "grade you need to count for college (A–G)"],
     ["3", "plans: Essentials, Balanced, High-Rigor"],
   ];
   return (
