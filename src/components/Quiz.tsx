@@ -7,6 +7,17 @@ import { EMPTY_PROFILE, Profile } from "@/lib/planner";
 
 type Answers = Record<string, string[]>;
 
+/** Picture for each answer, keyed "question.answer" (8th graders read pictures faster than sentences). */
+const ICON: Record<string, string> = {
+  "subjects.bio": "🧬", "subjects.code": "💻", "subjects.build": "🛠️", "subjects.biz": "💼", "subjects.food": "🍳", "subjects.media": "🎬", "subjects.perform": "🎭", "subjects.words": "📚",
+  "careers.med": "🩺", "careers.soft": "🤖", "careers.eng": "📐", "careers.ent": "📈", "careers.chef": "👩‍🍳", "careers.create": "🎨", "careers.artist": "🎵", "careers.law": "⚖️", "careers.unsure": "🤷",
+  "math.m1": "1️⃣", "math.m2": "2️⃣",
+  "workload.light": "🌤️", "workload.steady": "🚀", "workload.heavy": "🏆",
+  "language.spanish": "🇪🇸", "language.french": "🇫🇷", "language.chinese": "🇨🇳", "language.other": "🌍", "language.done": "✅",
+  "creative.art": "🖌️", "creative.band": "🎺", "creative.choir": "🎤", "creative.orch": "🎻", "creative.theater": "🎭", "creative.dance": "💃",
+  "vibe.compete": "🏅", "vibe.serve": "🤝", "vibe.lead": "📣", "vibe.build": "🔧", "vibe.create": "✨", "vibe.sport": "⚽",
+};
+
 export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p: Profile) => void; onCancel: () => void; initial: Profile | null }) {
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
@@ -45,7 +56,7 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
     <section aria-labelledby="quiz-title" className="mx-auto max-w-[980px]">
       <div className="mb-10 flex items-center justify-between">
         <button onClick={onCancel} className="eyebrow hover:text-ink">← Exit quiz</button>
-        <p className="eyebrow">Question <span className="text-ink">{String(i + 1).padStart(2, "0")}</span> / {String(QUIZ.length).padStart(2, "0")}</p>
+        <p className="font-mono text-[14px] uppercase tracking-[0.1em] text-slate2">Question <span className="text-[18px] font-semibold text-navy">{i + 1}</span> of {QUIZ.length}</p>
       </div>
 
       <div className="mb-12 flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={QUIZ.length} aria-valuenow={i + 1}>
@@ -62,15 +73,25 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
           initial={{ opacity: 0, x: dir * 36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: dir * -36 }}
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
-          <h2 id="quiz-title" className="display max-w-[16ch] text-[44px] leading-[1.02] text-navy md:text-[68px]">{step.title}</h2>
-          <p className="mt-4 text-[15px] text-slate2">{step.hint}{step.multi && <span className="ml-2 font-mono text-[12px]">{chosen.length}/{step.max}</span>}</p>
+          <h2 id="quiz-title" className="display max-w-[18ch] text-[40px] leading-[1.02] text-navy md:text-[60px]">{step.title}</h2>
+          <div className="mt-6 inline-flex flex-wrap items-center gap-3 rounded-[14px] bg-[#E3F1FC] px-5 py-3.5 text-[19px] font-semibold text-navy md:text-[22px]" role="note">
+            <span aria-hidden className="text-[26px]">{step.text ? "✍️" : "👆"}</span>
+            <span>
+              {step.text ? "Type a few things. Or just press Skip."
+                : step.multi ? `Tap up to ${step.max}. You can pick fewer.`
+                : "Tap ONE answer."}
+            </span>
+            {step.multi && !step.text && <span className="rounded-full bg-white px-3 py-0.5 font-mono text-[15px]">{chosen.length} of {step.max}</span>}
+          </div>
+          {step.hint && !step.text && <p className="mt-3 max-w-[60ch] text-[16px] leading-snug text-slate2">{step.hint}</p>}
+          {step.text && <p className="mt-3 max-w-[60ch] text-[16px] leading-snug text-slate2">Clubs, sports, hobbies, awards, instruments, languages you speak. It helps us match clubs and give advice.</p>}
 
           {showOther && (
             <div className="mt-6">
               <label htmlFor="lang-other" className="eyebrow">{step.doneId && chosen.includes(step.doneId) ? "Which language, and how did you learn it?" : "Which language?"}</label>
               <input id="lang-other" value={other} onChange={(e) => setOther(e.target.value.slice(0, 40))} placeholder={step.doneId && chosen.includes(step.doneId) ? "e.g. Kannada (weekend school)" : "e.g. Punjabi"}
                 className="mt-2 block w-full max-w-[420px] rounded-[10px] border border-navy bg-white px-4 py-3 text-[15px] outline-none" />
-              <p className="mt-2 max-w-[60ch] text-[12.5px] text-slate2">{step.doneId && chosen.includes(step.doneId) ? "We'll free those class slots for other courses and mark your language as provisional credit. Ask your counselor how MHHS and UC/CSU recognize it (often a proficiency exam or transcript)." : "We'll plan a 3-year slot for it. Ask your counselor whether MHHS offers it or whether a proficiency assessment or online option can count."}</p>
+              <p className="mt-2 max-w-[60ch] text-[12.5px] text-slate2">{step.doneId && chosen.includes(step.doneId) ? "We'll free that class time. MHHS accepts approved language academies (Tamil, Telugu, Kannada, Hindi, Arabic, Punjabi). Ask your counselor to confirm yours counts." : "We'll plan 3 years for it. MHHS teaches Spanish, French and Chinese, so ask your counselor how another language can count."}</p>
             </div>
           )}
           {step.text && (
@@ -95,9 +116,10 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
                   key={o.id} variants={{ hide: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } }}
                   whileTap={{ scale: 0.985 }} onClick={() => toggle(o.id)}
                   role={step.multi ? "checkbox" : "radio"} aria-checked={on} aria-disabled={blocked}
-                  className={`group relative flex min-h-[92px] flex-col justify-between rounded-[10px] border bg-card p-4 text-left transition-colors ${on ? "border-navy bg-navy text-white" : "border-line hover:border-ink"} ${blocked ? "opacity-40" : ""}`}
+                  className={`group relative flex min-h-[112px] flex-col justify-between rounded-[12px] border bg-card p-4 text-left transition-colors ${on ? "border-navy bg-navy text-white" : "border-line hover:border-ink"} ${blocked ? "opacity-40" : ""}`}
                 >
-                  <span className="text-[15px] font-semibold leading-snug">{o.label}</span>
+                  {ICON[`${step.id}.${o.id}`] && <span aria-hidden className="mb-2 text-[30px] leading-none">{ICON[`${step.id}.${o.id}`]}</span>}
+                  <span className="text-[17px] font-semibold leading-snug">{o.label}</span>
                   {o.sub && <span className={`mt-2 text-[12.5px] leading-snug ${on ? "text-white/75" : "text-slate2"}`}>{o.sub}</span>}
                   <span className={`absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full border transition-colors ${on ? "border-gold bg-gold text-navy" : "border-line text-transparent"}`}>
                     <Check size={12} strokeWidth={3} />

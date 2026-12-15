@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { GRAD_REQS, PATHWAYS, SCHEDULE_RULES } from "@/data/mhhsData";
 import { PathwayId } from "@/data/mhhsData";
-import { EMPTY_PROFILE, ImportedPlan, Profile, guessPathway, scorePathways } from "@/lib/planner";
+import { EMPTY_PROFILE, ImportedPlan, OutsideState, Profile, guessPathway, scorePathways } from "@/lib/planner";
 import Quiz from "./Quiz";
 import PlanView from "./PlanView";
 import ImportPlan from "./ImportPlan";
@@ -14,9 +14,10 @@ interface Props {
   overrides: Record<string, string>; setOverrides: (v: Record<string, string> | ((p: Record<string, string>) => Record<string, string>)) => void;
   pathway: PathwayId | null; setPathway: (p: PathwayId | null) => void; goTo: (t: "activities") => void;
   imported: ImportedPlan | null; setImported: (v: ImportedPlan | null) => void;
+  outside: OutsideState; setOutside: (v: OutsideState | ((p: OutsideState) => OutsideState)) => void;
 }
 
-export default function Planner({ profile, setProfile, overrides, setOverrides, pathway, setPathway, goTo, imported, setImported }: Props) {
+export default function Planner({ profile, setProfile, overrides, setOverrides, pathway, setPathway, goTo, imported, setImported, outside, setOutside }: Props) {
   const [mode, setMode] = useState<"auto" | "quiz" | "results" | "import">("auto");
 
   if (mode === "import")
@@ -30,7 +31,7 @@ export default function Planner({ profile, setProfile, overrides, setOverrides, 
   if (mode === "quiz")
     return <Quiz initial={profile} onCancel={() => setMode("auto")} onComplete={(p) => { setProfile(p); setOverrides({}); setPathway(null); setMode("results"); }} />;
   if (mode === "results" && profile) return <Results profile={profile} onContinue={() => setMode("auto")} />;
-  if (profile) return <PlanView profile={profile} overrides={overrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} goTo={goTo} onRetake={() => setMode("quiz")} imported={imported} onImport={() => setMode("import")} onClearImported={() => { setImported(null); setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith("mine:")))); }} />;
+  if (profile) return <PlanView profile={profile} overrides={overrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} goTo={goTo} onRetake={() => setMode("quiz")} imported={imported} outside={outside} setOutside={setOutside} onImport={() => setMode("import")} onClearImported={() => { setImported(null); setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith("mine:")))); }} />;
   return <Intro onStart={() => setMode("quiz")} onImport={() => setMode("import")} />;
 }
 
@@ -39,27 +40,33 @@ export default function Planner({ profile, setProfile, overrides, setOverrides, 
 function Intro({ onStart, onImport }: { onStart: () => void; onImport: () => void }) {
   const facts: [string, string][] = [
     ["230", "credits to graduate"],
-    ["6 + Flex", "classes a day · 7th optional"],
-    ["C+", "needed for A–G and to advance in a pathway"],
+    ["6", "classes a day (a 7th is optional)"],
+    ["C+", "grade you need to count for college (A–G)"],
     ["3", "plans: Essentials, Balanced, High-Rigor"],
   ];
   return (
     <div>
       <div className="grid gap-12 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="eyebrow">For incoming 8th graders · and the counselors beside them</motion.p>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="eyebrow">Made for incoming 8th graders</motion.p>
           <h1 className="display mt-5 text-[60px] leading-[0.94] text-navy md:text-[112px]">
             <motion.span className="block" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>Four years,</motion.span>
             <motion.span className="block italic text-gold" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}>planned</motion.span>
             <motion.span className="block" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}>on purpose.</motion.span>
           </h1>
-          <p className="mt-8 max-w-[50ch] text-[17px] leading-relaxed text-slate2">
-            Answer a few short questions. Get three Mountain House High School plans for grades 9–12 (essentials, balanced and high-rigor) built around your interests, your math placement and the rules that actually decide graduation and college eligibility.
-          </p>
+          <ol className="mt-8 grid max-w-[560px] grid-cols-3 gap-3" aria-label="How it works">
+            {([["👆", "Tap your answers", "8 quick questions"], ["🗺️", "Get 3 plans", "Grades 9 to 12"], ["✏️", "Make it yours", "Swap any class"]] as const).map(([e, t, sub], i) => (
+              <li key={t} className="rounded-[14px] border border-line bg-white/80 p-4 text-center">
+                <span aria-hidden className="block text-[34px] leading-none">{e}</span>
+                <span className="mt-2 block text-[15px] font-semibold leading-tight text-navy">{i + 1}. {t}</span>
+                <span className="mt-0.5 block text-[12px] text-slate2">{sub}</span>
+              </li>
+            ))}
+          </ol>
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <button className="btn-navy text-[15px]" onClick={onStart}>Start the quiz <ArrowRight size={16} /></button>
             <button className="btn-ghost text-[15px]" onClick={onImport}>I already have a plan: upload it</button>
-            <span className="eyebrow">About 2 minutes · No account</span>
+            <span className="eyebrow">About 2 minutes</span>
           </div>
         </div>
 

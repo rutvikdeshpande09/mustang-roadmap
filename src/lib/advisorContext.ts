@@ -1,8 +1,8 @@
 import { COURSES, GRAD_REQS, PATHWAYS, SCHEDULE_RULES, PathwayId } from "@/data/mhhsData";
-import { ImportedPlan, Profile, applyEdits, buildImported, buildPlan, resolved, topPathways, analyze } from "./planner";
+import { ImportedPlan, OutsideState, Profile, applyEdits, buildImported, buildPlan, resolved, topPathways, analyze } from "./planner";
 
 /** Compact, anonymous summary of the student's answers and plans, sent with advisor questions. */
-export function buildContext(profile: Profile | null, overrides: Record<string, string>, pathway: PathwayId | null, imported: ImportedPlan | null = null): string {
+export function buildContext(profile: Profile | null, overrides: Record<string, string>, pathway: PathwayId | null, imported: ImportedPlan | null = null, outside: OutsideState | null = null): string {
   if (!profile) return "The student has not taken the quiz yet.";
   const active = pathway ?? topPathways(profile)[0];
   const lines = [
@@ -18,6 +18,9 @@ export function buildContext(profile: Profile | null, overrides: Record<string, 
       const names = resolved(plan, overrides).filter((r) => r.slot.grade === g).map((r) => r.course.name + (r.course.weight === "ap" ? " (AP)" : r.course.weight === "honors" ? " (H)" : ""));
       lines.push(`  Grade ${g}: ${names.join("; ")}`);
     }
+  }
+  if (outside && (outside.ids.length || outside.extras.length)) {
+    lines.push(`\nDelta College / outside courses the student chose (already placed in the plans above, marked Delta): ${outside.ids.map((i) => COURSES[i]?.name).filter(Boolean).join("; ") || "none"}. College-credit-only classes they want: ${outside.extras.join("; ") || "none"}. Delta classes need counselor approval and are weighted on the 5.0 scale; a Delta class replaces the MHHS class it stands in for.`);
   }
   if (imported) {
     const plan = applyEdits(buildImported(imported, active), overrides);

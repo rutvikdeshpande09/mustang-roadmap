@@ -28,11 +28,20 @@ body {
   background-position: -1px -1px;
 }
 
+/* soft sky-blue waves behind the page content */
+.waves {
+  position: absolute; inset: 0 0 auto 0; height: 560px; pointer-events: none; z-index: 0;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 560' preserveAspectRatio='none'><path d='M0 150 C 240 60 420 230 720 140 S 1200 40 1440 130 L1440 0 L0 0 Z' fill='%23BFE0F7' fill-opacity='0.26'/><path d='M0 230 C 260 140 480 310 760 220 S 1220 120 1440 210 L1440 0 L0 0 Z' fill='%238EC9F0' fill-opacity='0.16'/><path d='M0 300 C 300 220 520 370 800 290 S 1260 210 1440 280 L1440 0 L0 0 Z' fill='%23D6EBFA' fill-opacity='0.24'/></svg>") top / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+}
 .print-only { display: none; }
 @media print {
   @page { margin: 0.6in; }
   html, body { background: #fff !important; }
   .no-print { display: none !important; }
+  .waves { display: none !important; }
   .print-only { display: block !important; }
   .print-overlay { position: static !important; background: none !important; overflow: visible !important; padding: 0 !important; }
   .print-sheet { box-shadow: none !important; border: none !important; max-height: none !important; overflow: visible !important; }

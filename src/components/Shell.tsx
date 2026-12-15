@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MotionConfig, motion } from "framer-motion";
 import { Compass, Users, Trophy } from "lucide-react";
 import { useStored } from "@/lib/useStored";
-import { ImportedPlan, Profile } from "@/lib/planner";
+import { EMPTY_OUTSIDE, ImportedPlan, OutsideState, Profile, effectiveOverrides } from "@/lib/planner";
 import { accountsConfigured, getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/useAccount";
 import { PathwayId } from "@/data/mhhsData";
@@ -27,6 +27,8 @@ export default function Shell() {
   const [overrides, setOverrides] = useStored<Record<string, string>>("mr:overrides", {});
   const [pathway, setPathway] = useStored<PathwayId | null>("mr:pathway", null);
   const [imported, setImported] = useStored<ImportedPlan | null>("mr:imported", null);
+  const [outside, setOutside] = useStored<OutsideState>("mr:outside", EMPTY_OUTSIDE);
+  const effOverrides = useMemo(() => effectiveOverrides(profile, pathway, imported, overrides, outside), [profile, pathway, imported, overrides, outside]);
 
   const { me, signOut } = useAccount();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -38,9 +40,9 @@ export default function Shell() {
     const sb = getSupabase(); if (!sb || !profileReady) return;
     (async () => {
       const { data } = await sb.from("saved_plans").select("data").eq("user_id", me.id).maybeSingle();
-      const cloud = data?.data as { profile: Profile | null; overrides: Record<string, string>; pathway: PathwayId | null; imported: ImportedPlan | null } | undefined;
+      const cloud = data?.data as { profile: Profile | null; overrides: Record<string, string>; pathway: PathwayId | null; imported: ImportedPlan | null; outside?: OutsideState } | undefined;
       if (cloud?.profile && (!profile || window.confirm("Load the plan saved to your account? That replaces the plan on this device. (Cancel keeps this device's plan and saves it to your account.)"))) {
-        setProfile(cloud.profile); setOverrides(cloud.overrides ?? {}); setPathway(cloud.pathway ?? null); setImported(cloud.imported ?? null);
+        setProfile(cloud.profile); setOverrides(cloud.overrides ?? {}); setPathway(cloud.pathway ?? null); setImported(cloud.imported ?? null); setOutside(cloud.outside ?? EMPTY_OUTSIDE);
       }
       setSynced(true);
     })();
@@ -48,9 +50,9 @@ export default function Shell() {
   }, [me?.id, profileReady]);
   useEffect(() => {
     if (!me || !synced || !profile) return;
-    const t = setTimeout(() => { getSupabase()?.from("saved_plans").upsert({ user_id: me.id, data: { profile, overrides, pathway, imported }, updated_at: new Date().toISOString() }); }, 1500);
+    const t = setTimeout(() => { getSupabase()?.from("saved_plans").upsert({ user_id: me.id, data: { profile, overrides, pathway, imported, outside }, updated_at: new Date().toISOString() }); }, 1500);
     return () => clearTimeout(t);
-  }, [me, synced, profile, overrides, pathway, imported]);
+  }, [me, synced, profile, overrides, pathway, imported, outside]);
 
   const go = (t: TabId) => { setTab(t); window.scrollTo({ top: 0 }); };
 
@@ -88,14 +90,17 @@ export default function Shell() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1320px] px-5 pb-24 pt-8 md:px-8 md:pt-12">
-          {tab === "planner" && <Planner profile={profile} setProfile={setProfile} overrides={overrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} imported={imported} setImported={setImported} goTo={go} />}
-          {tab === "activities" && <Activities profile={profile} goTo={go} />}
+        <div className="relative">
+        <div className="waves" aria-hidden />
+        <main className="relative z-10 mx-auto max-w-[1320px] px-5 pb-24 pt-8 md:px-8 md:pt-12">
+          {tab === "planner" && <Planner profile={profile} setProfile={setProfile} overrides={effOverrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} imported={imported} setImported={setImported} outside={outside} setOutside={setOutside} goTo={go} />}
+          {tab === "activities" && <Activities profile={profile} goTo={go} pathway={pathway} />}
           {tab === "athletics" && <Athletics />}
         </main>
+        </div>
 
         {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
-        <Advisor profile={profile} overrides={overrides} pathway={pathway} imported={imported} />
+        <Advisor profile={profile} overrides={effOverrides} pathway={pathway} imported={imported} outside={outside} />
 
         <footer className="border-t border-line">
           <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[12px] leading-relaxed text-slate2 md:px-8">
@@ -104,6 +109,7 @@ export default function Shell() {
               Course titles beyond the published pathway sequences are representative and may differ from the current Course Catalog.
             </p>
             <p className="font-mono text-[11px]">Your quiz answers and plan are saved in this browser, and in your account only if you sign in. They also leave your device when you ask the AI advisor (your question, answers and plan) or upload a screenshot (the image is read by an AI service and not stored here).</p>
+            <p className="pt-1 text-[13px] font-medium text-ink">Made by Rutvik D.</p>
           </div>
         </footer>
       </div>

@@ -4,10 +4,11 @@ import { AnimatePresence, animate, motion, useMotionValue, useSpring, useTransfo
 import { AlertTriangle, Check, Circle, ImagePlus, Minus, Printer, RotateCcw, Sparkles, X } from "lucide-react";
 import { AG_AREAS, AGArea, CATS, CAT_ORDER, CatKey, COURSES, Course, DEPT_LABEL, Dept, Grade, PATHWAYS, PATHWAY_ORDER, PERFORMING_VARIANTS, PathwayId, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import {
-  ImportedPlan, Plan, PlanKind, Profile, Slot, analyze, applyEdits, buildImported, buildPlan, courseOf, encodeCustom, gradeStats, nextAddedId, optionsFor, priorCourseIds, prereqMet, resolved,
+  ImportedPlan, OutsideState, Plan, PlanKind, Profile, Slot, analyze, applyEdits, buildImported, buildPlan, courseOf, encodeCustom, gradeStats, nextAddedId, optionsFor, priorCourseIds, prereqMet, resolved,
   sumCredits, topPathways,
 } from "@/lib/planner";
 import PrintModal from "./PrintModal";
+import OutsidePanel from "./OutsidePanel";
 import { analyzeBackground } from "@/lib/insights";
 
 type View = PlanKind | "compare";
@@ -18,9 +19,10 @@ interface Props {
   profile: Profile; overrides: Record<string, string>; setOverrides: (v: Record<string, string> | ((p: Record<string, string>) => Record<string, string>)) => void;
   pathway: PathwayId | null; setPathway: (p: PathwayId | null) => void; onRetake: () => void; goTo: (t: "activities") => void;
   imported: ImportedPlan | null; onImport: () => void; onClearImported: () => void;
+  outside: OutsideState; setOutside: (v: OutsideState | ((p: OutsideState) => OutsideState)) => void;
 }
 
-export default function PlanView({ profile, overrides, setOverrides, pathway, setPathway, onRetake, goTo, imported, onImport, onClearImported }: Props) {
+export default function PlanView({ profile, overrides, setOverrides, pathway, setPathway, onRetake, goTo, imported, onImport, onClearImported, outside, setOutside }: Props) {
   const tops = useMemo(() => topPathways(profile), [profile]);
   const active = pathway ?? tops[0];
   const plans: Record<PlanKind, Plan> = useMemo(() => ({
@@ -153,6 +155,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
             : kinds.map((k) => (
               <PlanGrid key={k} plan={plans[k]} overrides={overrides} profile={profile} focus={focus} onSelect={(id) => setSelected({ kind: k, slotId: id })} selectedId={selected?.kind === k ? selected.slotId : null} onAdd={(g) => addClass(k, g)} onRestore={() => restore(k)} removedCount={Object.keys(overrides).filter((x) => x.startsWith(`${k}:-`)).length} />
             ))}
+          <OutsidePanel profile={profile} outside={outside} setOutside={setOutside} />
           <InsightsPanel profile={profile} />
           <ClubTeaser active={active} goTo={goTo} />
         </div>
@@ -266,6 +269,7 @@ function SlotCard({ slot, course, unmet, selected, onClick, kind, dim }: { slot:
           <WeightTag w={course.weight} />
         </span>
       </div>
+      {course.source && <span className="mt-1 inline-block rounded-[3px] bg-royal px-1.5 py-[1px] font-mono text-[10px] font-semibold uppercase text-white">{course.source === "dual" ? "Delta · on campus" : "Delta · frees a period"}</span>}
       <motion.div key={course.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}
         className="mt-1 text-[14px] font-semibold leading-snug text-ink">{course.name}</motion.div>
       <div className="mt-1.5 flex gap-3 font-mono text-[10.5px] text-slate2">
@@ -515,7 +519,9 @@ function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose
             </div>
           )}
 
-          <button onClick={onRemove} className="text-[13px] text-warn underline underline-offset-4 hover:no-underline">Remove this class from my plan</button>
+          {slot.courseId.startsWith("d_") || slot.courseId.startsWith("dual_") || slot.id.includes("-outside-") || course.source
+            ? <p className="text-[12.5px] leading-snug text-slate2">This is a Delta class. To change it, use the &ldquo;Take Delta College classes?&rdquo; section below the plan.</p>
+            : <button onClick={onRemove} className="text-[13px] text-warn underline underline-offset-4 hover:no-underline">Remove this class from my plan</button>}
         </div>
       </motion.aside>
     </>
@@ -532,7 +538,7 @@ function EditTools({ slot, plan, overrides, profile, onSwap }: { slot: Slot; pla
   const [ag, setAg] = useState<AGArea | "">("g");
   const [credits, setCredits] = useState(10);
   const prior = priorCourseIds(plan, overrides, slot.grade, profile);
-  const all = Object.values(COURSES).filter((c) => c.grades.includes(slot.grade) && c.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 40);
+  const all = Object.values(COURSES).filter((c) => !c.source && c.grades.includes(slot.grade) && c.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 40);
 
   return (
     <div className="space-y-3">

@@ -6,15 +6,15 @@ import { PINNED_CLUB, Profile, matchClubs, topPathways } from "@/lib/planner";
 
 const TIMES: Commitment[] = ["Light", "Moderate", "Intensive"];
 
-export default function Activities({ profile, goTo }: { profile: Profile | null; goTo: (t: "planner") => void }) {
+export default function Activities({ profile, goTo, pathway }: { profile: Profile | null; goTo: (t: "planner") => void; pathway: PathwayId | null }) {
   const [path, setPath] = useState<PathwayId | "all">("all");
   const [time, setTime] = useState<Commitment | "all">("all");
   const [grade, setGrade] = useState<number | "all">("all");
   const [open, setOpen] = useState<string | null>(null);
 
-  const ranked = useMemo(() => (profile ? matchClubs(profile) : [...CLUBS].sort((a, b) => Number(b.id === PINNED_CLUB) - Number(a.id === PINNED_CLUB)).map((c) => ({ ...c, score: c.id === PINNED_CLUB ? 100 : 0, why: c.id === PINNED_CLUB ? "Featured club: a great one to check out." : undefined }))), [profile]);
+  const ranked = useMemo(() => (profile ? matchClubs(profile, pathway) : [...CLUBS].sort((a, b) => Number(b.id === PINNED_CLUB) - Number(a.id === PINNED_CLUB)).map((c) => ({ ...c, score: c.id === PINNED_CLUB ? 100 : 0, why: c.id === PINNED_CLUB ? "Featured club: a great one to check out." : undefined }))), [profile, pathway]);
   const tops = profile ? topPathways(profile) : [];
-  const topIds = new Set([PINNED_CLUB, ...(profile ? ranked.filter((c) => c.score >= 3).slice(0, 4).map((c) => c.id) : [])]);
+  const topIds = new Set([PINNED_CLUB, ...(profile ? ranked.filter((c) => c.score >= 4).slice(0, 6).map((c) => c.id) : [])]);
   const list = ranked.filter((c) => c.id === PINNED_CLUB ||
     (path === "all" || c.pathways.includes(path)) && (time === "all" || !c.commitment || c.commitment === time) && (grade === "all" || !c.grades || c.grades.includes(grade)));
   const community = COMMUNITY.filter((c) => path === "all" || c.pathways.includes(path));

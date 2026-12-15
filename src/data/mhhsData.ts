@@ -43,6 +43,8 @@ export interface Course {
   note?: string;
   /** MHHS course number from the course list */
   num?: string;
+  /** taken at Delta College: "delta" = outside the school day, "dual" = taught on the MHHS campus */
+  source?: "delta" | "dual";
   /** whether UC/CSU weights it (honors/AP are always weighted in the MHHS GPA) */
   ucWeighted?: boolean;
 }
@@ -308,8 +310,60 @@ const cte: Course[] = [
   mk("med3", "Media Arts 3 (Capstone)", "vapa", [10, 11, 12], "Produce a portfolio-grade short film or media campaign.", { num: "609", pathway: "digital", tier: "Capstone", pre: ["med2"], preText: "Media Arts 2" }),
 ];
 
+/* ───────── Delta College & other non-MHHS options ─────────
+ * Source: MHHS "Non-MHHS Courses" pages (Articulated, Non-Articulated, Dual Enrollment, Language Academies, World Language)
+ * and the Early College pages. Rules, deadlines and schedules change each term. Confirm everything with your counselor.
+ * Delta classes on the MHHS transcript are weighted on the 5.0 scale and one Delta semester equals one MHHS year-long course. */
+
+export interface DeltaOption {
+  id: string; courseId: string; kind: "articulated" | "dual";
+  title: string;           // what the student sees
+  code: string;            // Delta course code
+  replaces?: string[];     // MHHS courses this replaces in the plan
+  group?: string;          // only one option per group
+  when: string;            // timing / deadline
+  note?: string;
+  electiveDept?: Dept;
+}
+const dmk = (id: string, name: string, dept: Dept, desc: string, source: "delta" | "dual", o: Opts = {}): Course => ({ ...mk(id, name, dept, ALLG, desc, { w: "honors", verified: false, ...o }), source });
+
+const deltaCourses: Course[] = [
+  dmk("d_wh", "World History (Delta HIST 2B)", "history", "Taken at Delta College instead of MHHS World History. Counts as a weighted 5.0-scale class.", "delta", { ag: { a: 10 }, note: "Finish by December of 9th grade for it to replace 10th-grade World History." }),
+  dmk("d_ush", "U.S. History (Delta HIST C1001/C1002)", "history", "Taken at Delta College instead of MHHS U.S. History. Counts as a weighted 5.0-scale class.", "delta", { ag: { a: 10 }, note: "Finish by December of 10th grade." }),
+  dmk("d_eng11", "English 11 (Delta ENGL C1000)", "english", "Taken at Delta College instead of MHHS English 11. Counts as a weighted 5.0-scale class.", "delta", { ag: { b: 10 }, note: "Finish by December of 10th grade. ENGL C1000 can't replace Senior English." }),
+  dmk("d_eng12", "English 12 (Delta ENGL C1002)", "english", "Taken at Delta College instead of MHHS English 12. Counts as a weighted 5.0-scale class.", "delta", { ag: { b: 10 }, note: "Finish by December of 11th grade." }),
+  dmk("d_govecon", "Government + Economics (Delta POLS C1000 + ECON C2002)", "history", "Taken at Delta College instead of MHHS Government and Economics. Class of 2028 and younger must take both.", "delta", { ag: { a: 5, g: 5 }, note: "Finish by December of 11th grade." }),
+  dmk("dual_eng", "English 11 (Delta ENGL C1000, on the MHHS campus)", "english", "Dual enrollment: a Delta class taught at MHHS during the school day. You earn high school and college credit.", "dual", { ag: { b: 10 } }),
+  dmk("dual_hist", "U.S. History (Delta HIST C1001, on the MHHS campus)", "history", "Dual enrollment: a Delta class taught at MHHS during the school day. You earn high school and college credit.", "dual", { ag: { a: 10 } }),
+  dmk("dual_psyc", "Intro to Psychology (Delta PSYC C1000, on campus)", "elective", "Dual enrollment: Delta Psychology taught at MHHS during the school day.", "dual", { ag: { g: 10 }, note: "Check the UC/CSU A–G list for how this counts." }),
+  dmk("dual_psyc2", "Statistical Methods for Psychology (Delta PSYC 2, on campus)", "elective", "Dual enrollment: statistics for psychology, taught at MHHS during the school day.", "dual", { ag: { g: 10 }, pre: ["math3", "math3h"], preText: "Math 3 (Intermediate Algebra)", note: "Check the UC/CSU A–G list for how this counts." }),
+  dmk("dual_aj", "Criminal Justice in Society (Delta AJ 21, on campus)", "elective", "Dual enrollment: how the justice system works, taught at MHHS during the school day.", "dual", { ag: { g: 10 }, note: "Check the UC/CSU A–G list for how this counts." }),
+];
+
+export const DELTA_OPTIONS: DeltaOption[] = [
+  { id: "d_wh", courseId: "d_wh", kind: "articulated", title: "World History", code: "HIST 2B", replaces: ["wh", "apwh"], group: "wh", when: "Finish by Dec. of 9th grade" },
+  { id: "d_ush", courseId: "d_ush", kind: "articulated", title: "U.S. History", code: "HIST C1001 or C1002", replaces: ["ush", "apush"], group: "ush", when: "Finish by Dec. of 10th grade" },
+  { id: "d_eng11", courseId: "d_eng11", kind: "articulated", title: "English 11", code: "ENGL C1000", replaces: ["eng11", "aplang"], group: "eng11", when: "Finish by Dec. of 10th grade", note: "Not allowed for Senior English." },
+  { id: "d_eng12", courseId: "d_eng12", kind: "articulated", title: "English 12", code: "ENGL C1002", replaces: ["eng12", "aplit"], group: "eng12", when: "Finish by Dec. of 11th grade" },
+  { id: "d_govecon", courseId: "d_govecon", kind: "articulated", title: "Government + Economics", code: "POLS C1000 + ECON C2002", replaces: ["govecon", "apgov"], group: "govecon", when: "Finish by Dec. of 11th grade", note: "Class of 2028 and younger: you must take both." },
+  { id: "dual_eng", courseId: "dual_eng", kind: "dual", title: "English 11", code: "ENGL C1000", replaces: ["eng11", "aplang"], group: "eng11", when: "On campus, school day" },
+  { id: "dual_hist", courseId: "dual_hist", kind: "dual", title: "U.S. History", code: "HIST C1001", replaces: ["ush", "apush"], group: "ush", when: "On campus, school day" },
+  { id: "dual_psyc", courseId: "dual_psyc", kind: "dual", title: "Intro to Psychology", code: "PSYC C1000", when: "On campus, school day", electiveDept: "elective" },
+  { id: "dual_psyc2", courseId: "dual_psyc2", kind: "dual", title: "Psychology Statistics", code: "PSYC 2", when: "On campus · needs Math 3", electiveDept: "elective" },
+  { id: "dual_aj", courseId: "dual_aj", kind: "dual", title: "Criminal Justice", code: "AJ 21", when: "On campus, school day", electiveDept: "elective" },
+];
+
+export const OUTSIDE_STEPS = ["Apply to Delta and get your Delta ID", "Fill out the CES form. Your counselor must sign it", "Sign up in MyDelta when registration opens"];
+export const OUTSIDE_RULES = [
+  "Counselor approval is required. A 3.0 GPA at MHHS is strongly recommended.",
+  "The earliest you can start is fall of 9th grade.",
+  "Take the class at MHHS too and the Delta one is removed (it counts as a repeat).",
+  "Classes that need a prerequisite require an official MHHS transcript sent to Delta.",
+];
+export const LANGUAGE_ACADEMIES = ["Tamil", "Telugu", "Kannada", "Hindi", "Arabic", "Punjabi"];
+
 export const COURSES: Record<string, Course> = Object.fromEntries(
-  [...core, ...langCourses, ...performing, ...cte].map((c) => [c.id, c])
+  [...core, ...langCourses, ...performing, ...cte, ...deltaCourses].map((c) => [c.id, c])
 );
 
 /* ───────────────────────────── Pathways ───────────────────────────── */
@@ -385,7 +439,7 @@ export interface QuizStep {
 export const QUIZ: QuizStep[] = [
   {
     id: "subjects", multi: true, max: 3,
-    title: "Which subjects pull you in?", hint: "Pick up to three.",
+    title: "What sounds fun to learn?", hint: "",
     options: [
       { id: "bio", label: "Biology & health", weights: { biomed: 3 } },
       { id: "code", label: "Coding & computers", weights: { cs: 3 } },
@@ -399,7 +453,7 @@ export const QUIZ: QuizStep[] = [
   },
   {
     id: "careers", multi: true, max: 3,
-    title: "Where might you want to end up?", hint: "A guess is fine. Pick up to three.",
+    title: "What job could you see yourself doing?", hint: "A guess is fine.",
     options: [
       { id: "med", label: "Doctor, nurse or therapist", weights: { biomed: 3 } },
       { id: "soft", label: "Software, AI or games", weights: { cs: 3, digital: 1 } },
@@ -414,41 +468,41 @@ export const QUIZ: QuizStep[] = [
   },
   {
     id: "math", multi: false,
-    title: "Where is your math placement?", hint: "Your 8th-grade placement letter or counselor can confirm this.",
+    title: "Which math class do you start in?", hint: "Not sure? Ask your counselor or check your placement letter.",
     options: [
-      { id: "m1", label: "Starting at Math 1", sub: "Standard 9th-grade placement." },
-      { id: "m2", label: "Starting at Math 2", sub: "Completed Math 1 / Algebra 1 in 8th grade. You would take Math 2 Honors in 9th." },
+      { id: "m1", label: "Math 1", sub: "Most 9th graders start here." },
+      { id: "m2", label: "Math 2", sub: "You already finished Algebra 1 in 8th grade." },
     ],
   },
   {
     id: "workload", multi: false,
-    title: "How much do you want on your plate?", hint: "This sets how heavy the High-Rigor plan is.",
+    title: "How busy do you want to be?", hint: "",
     options: [
-      { id: "light", label: "Room to breathe", sub: "Sports, family and sleep come first." },
-      { id: "steady", label: "Challenge me in a few places", sub: "One or two honors/AP classes in the right years." },
-      { id: "heavy", label: "I'm aiming for competitive colleges", sub: "Up to 3–5 Honors/AP a year, plus a 7th class in the High-Rigor plan." },
+      { id: "light", label: "Chill", sub: "Sports, family and sleep come first." },
+      { id: "steady", label: "A few hard classes", sub: "Honors or AP where I'm strong." },
+      { id: "heavy", label: "Challenge me", sub: "I'm aiming for top colleges." },
     ],
   },
   {
     id: "language", multi: false,
-    title: "Which world language?", hint: "Colleges want two years of the same language.",
+    title: "Which language class?", hint: "Colleges want 2 years of the same language.",
     options: [
       { id: "spanish", label: "Spanish" },
       { id: "french", label: "French" },
       { id: "chinese", label: "Chinese" },
-      { id: "other", label: "Another language", sub: "Type it below — e.g. Punjabi, Hindi, Mandarin, Tagalog." },
-      { id: "done", label: "Already covered outside school", sub: "You've studied or certified a language elsewhere (e.g. Kannada) and want that time free for other classes." },
+      { id: "other", label: "A different language", sub: "You'll type it in next." },
+      { id: "done", label: "I learn it outside school", sub: "Weekend or online school (like Kannada, Hindi, Tamil). Frees room for other classes." },
     ],
     otherId: "other", doneId: "done",
   },
   {
     id: "background", multi: false, text: true, options: [],
-    title: "What do you already do or have achieved?",
-    hint: "Clubs, sports, hobbies, awards, projects, volunteering, jobs, instruments, languages you speak — anything. This shapes your clubs, pathway ranking and advice. Skip if you like.",
+    title: "What do you already do?",
+    hint: "",
   },
   {
     id: "creative", multi: false,
-    title: "Your creative outlet?", hint: "Covers the 1-year VAPA requirement.",
+    title: "Pick a creative class", hint: "You need 1 year of art, music or drama.",
     options: [
       { id: "art", label: "Visual art" },
       { id: "band", label: "Band" },
@@ -460,7 +514,7 @@ export const QUIZ: QuizStep[] = [
   },
   {
     id: "vibe", multi: true, max: 3,
-    title: "Outside class, you'd rather…", hint: "Used to match clubs and teams. Pick up to three.",
+    title: "After school, you'd rather…", hint: "We use this to match clubs and sports.",
     options: [
       { id: "compete", label: "Compete and win" },
       { id: "serve", label: "Help my community" },

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Send, Sparkles, X } from "lucide-react";
-import { ImportedPlan, Profile } from "@/lib/planner";
+import { ImportedPlan, OutsideState, Profile } from "@/lib/planner";
 import { PathwayId } from "@/data/mhhsData";
 import { buildContext } from "@/lib/advisorContext";
 import { localAnswer } from "@/lib/localAnswer";
@@ -15,7 +15,7 @@ const SUGGEST = [
   "Is my schedule too heavy?",
 ];
 
-export default function Advisor({ profile, overrides, pathway, imported }: { profile: Profile | null; overrides: Record<string, string>; pathway: PathwayId | null; imported: ImportedPlan | null }) {
+export default function Advisor({ profile, overrides, pathway, imported, outside }: { profile: Profile | null; overrides: Record<string, string>; pathway: PathwayId | null; imported: ImportedPlan | null; outside: OutsideState }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -29,7 +29,7 @@ export default function Advisor({ profile, overrides, pathway, imported }: { pro
     setMsgs(next); setInput(""); setBusy(true);
     try {
       const r = await fetch("/api/advisor", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next, context: buildContext(profile, overrides, pathway, imported) }) });
+        body: JSON.stringify({ messages: next, context: buildContext(profile, overrides, pathway, imported, outside) }) });
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json();
       setOffline("");

@@ -1,7 +1,7 @@
 import { analyzeBackground } from "./insights";
 import {
   AG_AREAS, AGArea, COURSES, Course, DEPT_LABEL, Dept, GRAD_REQS, Grade, PATHWAYS, PATHWAY_ORDER,
-  PathwayId, QUIZ, SCHEDULE_RULES, CLUBS, Club,
+  PathwayId, QUIZ, SCHEDULE_RULES, CLUBS, Club, DELTA_OPTIONS,
 } from "@/data/mhhsData";
 
 export type GenKind = "basic" | "balanced" | "rigor";
@@ -237,8 +237,10 @@ export function gradeStats(plan: Plan, overrides: Record<string, string>, grade:
   const courses = ss.map((s) => courseOf(overrides[`${plan.kind}:${s.id}`] ?? s.courseId));
   const credits = courses.reduce((a, c) => a + sumCredits(c), 0);
   const weighted = courses.filter((c) => c.weight !== "regular").length;
+  const outsideDay = courses.filter((c) => c.source === "delta").length; // taken outside the school day
+  const outsideWeighted = courses.filter((c) => c.source && c.weight !== "regular").length; // Delta classes you chose are not counted against the target
   const cap = WEIGHT_CAPS[plan.kind][grade];
-  return { credits, weighted, periods: ss.length, cap, over: weighted > cap };
+  return { credits, weighted, periods: ss.length - outsideDay, outsideDay, cap, over: weighted - outsideWeighted > cap };
 }
 export const sumCredits = (c: Course) => Object.values(c.credits).reduce((a, b) => a + (b ?? 0), 0);
 
@@ -299,7 +301,7 @@ export function prereqMet(course: Course, prior: Set<string>) {
 }
 
 export function optionsFor(slot: Slot, plan: Plan, overrides: Record<string, string>, profile: Profile): Course[] {
-  const all = Object.values(COURSES);
+  const all = Object.values(COURSES).filter((c) => !c.source);
   const g = slot.grade;
   const fits = (c: Course) => c.grades.includes(g);
   const pathway = PATHWAYS[plan.pathway];
@@ -326,14 +328,21 @@ export function optionsFor(slot: Slot, plan: Plan, overrides: Record<string, str
 
 export const PINNED_CLUB = "mustang-made";
 
-export function matchClubs(profile: Profile): (Club & { score: number; why?: string })[] {
-  const tops = topPathways(profile);
+export function matchClubs(profile: Profile, active?: PathwayId | null): (Club & { score: number; why?: string })[] {
+  // the pathway chosen in the planner counts most; then the quiz favourites
+  const tops = active ? [active, ...topPathways(profile).filter((p) => p !== active)] : topPathways(profile);
   const bg = analyzeBackground(profile.background ?? "");
   return CLUBS.map((c) => {
     let score = 0; let why: string | undefined;
     if (bg.clubs[c.id]) { score += 3; why = bg.clubs[c.id]; }
     for (const v of bg.vibe) if (c.tags.includes(v)) score += 0.5;
-    tops.forEach((p, i) => { if (c.pathways.includes(p)) score += 3 - i; });
+    tops.forEach((p, i) => {
+      if (!c.pathways.includes(p)) return;
+      const focus = c.pathways.length <= 2 ? 1 : 0.5; // clubs built for a pathway beat general ones
+      score += (i === 0 ? 6 : Math.max(0, 3 - i)) * focus;
+      if (i === 0 && c.kind === "Career (CTSO)") { score += 4; why ??= `The career club for ${PATHWAYS[p].name}.`; } // DECA, HOSA, SkillsUSA, TSA
+      else if (i === 0 && !why && focus === 1) why = `Fits ${PATHWAYS[p].name}.`;
+    });
     for (const v of profile.vibe) if (c.tags.includes(v)) score += 1;
     if (c.id === PINNED_CLUB) { score += 100; why = "Featured club: a great one to check out."; }
     return { ...c, score, why };
@@ -374,6 +383,7 @@ export function matchCourseName(raw: string, grade?: number): string | null {
   let best: { id: string; score: number } | null = null;
   for (const c of Object.values(COURSES)) {
     if (c.id.startsWith("xlang")) continue;
+    if (c.source && !/delta|pols|econ|hist c|engl c|psyc|\baj\b/.test(n)) continue;
     if (num && c.num && c.num.split(" + ").includes(num)) { return c.id; }
     const nameToks = new Set(toks(c.name).filter((w) => w !== "ap" && w !== "honor"));
     if (!nameToks.size || !a.size) continue;
@@ -410,4 +420,40 @@ export function guessPathway(rows: ImportedPlan): PathwayId | null {
   for (const ids of Object.values(rows)) for (const id of ids) { const p = courseOf(id)?.pathway; if (p) n[p] = (n[p] ?? 0) + 1; }
   const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
   return (top?.[0] as PathwayId) ?? null;
+}
+
+/* ─────────── Delta College / outside courses ─────────── */
+
+export interface OutsideState { ids: string[]; grades: Record<string, number>; extras: string[] }
+export const EMPTY_OUTSIDE: OutsideState = { ids: [], grades: {}, extras: [] };
+
+/**
+ * The student's overrides plus the Delta choices: each pick replaces the MHHS class it stands in for
+ * (in every plan option) or, for on-campus electives, adds a class in the chosen grade.
+ */
+export function effectiveOverrides(
+  profile: Profile | null, pathway: PathwayId | null, imported: ImportedPlan | null,
+  overrides: Record<string, string>, outside: OutsideState,
+): Record<string, string> {
+  if (!outside.ids.length) return overrides;
+  const eff = { ...overrides };
+  const active = pathway ?? (profile ? topPathways(profile)[0] : "humanities");
+  const plans: Plan[] = [];
+  if (profile) for (const k of ["basic", "balanced", "rigor"] as const) plans.push(buildPlan(k, profile, active));
+  if (imported) plans.push(buildImported(imported, active));
+  for (const base of plans) {
+    const plan = applyEdits(base, overrides);
+    const rows = resolved(plan, overrides);
+    for (const id of outside.ids) {
+      const opt = DELTA_OPTIONS.find((o) => o.id === id); if (!opt) continue;
+      if (opt.replaces) {
+        const hit = rows.find((r) => opt.replaces!.includes(r.course.id) || opt.replaces!.includes(overrides[`${plan.kind}:${r.slot.id}`] ?? ""));
+        if (hit) eff[`${plan.kind}:${hit.slot.id}`] = opt.courseId;
+      } else {
+        const g = outside.grades[id] ?? 11;
+        eff[`${plan.kind}:+${g}-outside-${id}`] = opt.courseId;
+      }
+    }
+  }
+  return eff;
 }
