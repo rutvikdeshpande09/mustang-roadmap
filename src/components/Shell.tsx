@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { MotionConfig, motion } from "framer-motion";
-import { Compass, Users, Trophy } from "lucide-react";
+import { Compass, Users, Trophy, MessagesSquare } from "lucide-react";
 import { useStored } from "@/lib/useStored";
 import { EMPTY_OUTSIDE, ImportedPlan, OutsideState, Profile, effectiveOverrides } from "@/lib/planner";
 import { accountsConfigured, getSupabase } from "@/lib/supabase";
@@ -12,12 +12,14 @@ import Activities from "./Activities";
 import Athletics from "./Athletics";
 import Advisor from "./Advisor";
 import AccountModal from "./AccountModal";
+import Advice from "./Advice";
 import Logo from "./Logo";
 
 const TABS = [
   { id: "planner", label: "4-Year Planner", short: "Planner", icon: Compass, no: "01" },
   { id: "activities", label: "Clubs & Pathways", short: "Clubs", icon: Users, no: "02" },
   { id: "athletics", label: "Athletics", short: "Sports", icon: Trophy, no: "03" },
+  { id: "advice", label: "Advice Board", short: "Advice", icon: MessagesSquare, no: "04" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -96,6 +98,7 @@ export default function Shell() {
           {tab === "planner" && <Planner profile={profile} setProfile={setProfile} overrides={effOverrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} imported={imported} setImported={setImported} outside={outside} setOutside={setOutside} goTo={go} />}
           {tab === "activities" && <Activities profile={profile} goTo={go} pathway={pathway} />}
           {tab === "athletics" && <Athletics />}
+          {tab === "advice" && <Advice />}
         </main>
         </div>
 
@@ -108,7 +111,7 @@ export default function Shell() {
               Planning aid only — not an official MHHS or LUSD document. Always confirm courses, prerequisites and graduation status with your counselor and in Aeries.
               Course titles beyond the published pathway sequences are representative and may differ from the current Course Catalog.
             </p>
-            <p className="font-mono text-[11px]">Your quiz answers and plan are saved in this browser, and in your account only if you sign in. They also leave your device when you ask the AI advisor (your question, answers and plan) or upload a screenshot (the image is read by an AI service and not stored here).</p>
+            <p className="font-mono text-[11px]">Your quiz answers and plan are saved in this browser, and in your account only if you sign in. They also leave your device when you ask the AI advisor (your question, answers and plan) upload a screenshot (the image is read by an AI service and not stored here), or post on the Advice Board (anonymous; the text is checked by an AI service first).</p>
             <p className="pt-1 text-[13px] font-medium text-ink">Made by Rutvik D.</p>
           </div>
         </footer>
