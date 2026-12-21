@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { createClient } from "@supabase/supabase-js";
 import type { SharedSnapshot } from "@/app/api/share/route";
+import PrintButton from "./PrintButton";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -53,7 +54,10 @@ export default async function SharedPlan({ params }: { params: Promise<{ token: 
         })}
       </div>
       <p className="mt-6 text-[12px] text-slate2">Planning aid only — not an official MHHS document. This page shows courses only: no name, email or student ID.</p>
-      <a href="/" className="btn-ghost mt-4 inline-flex">Make your own plan</a>
+      <div className="no-print mt-4 flex flex-wrap gap-2">
+        <PrintButton />
+        <a href="/" className="btn-ghost">Make your own plan</a>
+      </div>
     </main>
   );
 }
