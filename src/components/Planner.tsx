@@ -48,7 +48,7 @@ function Intro({ onStart, onImport }: { onStart: () => void; onImport: () => voi
     <div>
       <div className="grid gap-12 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="eyebrow">Made for incoming 8th graders</motion.p>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="eyebrow">Made for incoming 9th graders</motion.p>
           <h1 className="display mt-5 text-[60px] leading-[0.94] text-navy md:text-[112px]">
             <motion.span className="block" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>Four years,</motion.span>
             <motion.span className="block italic text-gold" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}>planned</motion.span>
