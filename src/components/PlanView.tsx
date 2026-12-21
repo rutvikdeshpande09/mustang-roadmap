@@ -9,6 +9,7 @@ import {
 } from "@/lib/planner";
 import PrintModal from "./PrintModal";
 import ShareModal from "./ShareModal";
+import GpaModal from "./GpaModal";
 import OutsidePanel from "./OutsidePanel";
 import { analyzeBackground } from "@/lib/insights";
 
@@ -37,6 +38,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
   const [selected, setSelected] = useState<{ kind: PlanKind; slotId: string } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [gpa, setGpa] = useState(false);
   const [focus, setFocus] = useState<CatKey | null>(null);
 
   const changePathway = (p: PathwayId) => {
@@ -98,6 +100,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
           <div className="flex flex-wrap gap-2">
             <button className="btn-ghost" onClick={onRetake}><RotateCcw size={14} /> Retake quiz</button>
             <button className="btn-ghost" onClick={onImport}><ImagePlus size={14} /> {imported ? "Replace my plan" : "Upload my plan"}</button>
+            <button className="btn-ghost" onClick={() => setGpa(true)}>GPA planner</button>
             <button className="btn-ghost" onClick={() => setSharing(true)}><Link2 size={14} /> Share link</button>
             <button className="btn-navy" onClick={() => setPrinting(true)}><Printer size={15} /> Export / Print</button>
           </div>
@@ -174,6 +177,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
             onRemove={() => removeSlot(selPlan.kind, selSlot.id)} onEveryYear={(v) => everyYear(selPlan.kind, v)} />
         )}
       </AnimatePresence>
+      {gpa && <GpaModal plans={plans} overrides={overrides} onClose={() => setGpa(false)} />}
       {sharing && <ShareModal plans={plans} overrides={overrides} profile={profile} onClose={() => setSharing(false)} />}
       {printing && <PrintModal plans={plans} overrides={overrides} profile={profile} onClose={() => setPrinting(false)} />}
     </div>
