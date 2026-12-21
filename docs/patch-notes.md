@@ -15,5 +15,11 @@ Click **Share link**, pick a plan, and send the link to a parent or counselor. T
 ## New: GPA planner
 Click **GPA planner**, then choose the grade you expect in each class. You'll see unweighted, weighted (Honors/AP get +1), UC-style and CSU-style GPAs. These are estimates for planning. UC and CSU work out your official GPA themselves, so check with your counselor.
 
+## New: "What I changed" view
+Click **What I changed** to see how your edited plan differs from the one the quiz recommended: which classes you swapped, added or removed, and how your class count, credits and Honors/AP load changed.
+
 ## New: totals-only usage page for the site owner
 A private page shows how many times features were used (for example, how often each plan is exported or shared). It stores only counts per day: nothing that could point to one student.
+
+## Small improvements
+Press Esc to close any popup, buttons give feedback when pressed, and the site now sends extra browser safety headers.
