@@ -1,6 +1,6 @@
 # Mustang Roadmap: what's new (Dec 21–27, 2026)
 
-Written for students, parents and counselors.
+Written for students, parents and counselors. A school counselor has reviewed Mustang Roadmap and said it was good.
 
 ## Fixed: printing and saving a PDF no longer gives a blank page
 Choosing **Export / Print** and then **Print / Save PDF** used to produce an empty page. It now prints the full counselor-meeting summary.
