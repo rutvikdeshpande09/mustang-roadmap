@@ -111,7 +111,7 @@ export default function Shell() {
               Planning aid only — not an official MHHS or LUSD document. Always confirm courses, prerequisites and graduation status with your counselor and in Aeries.
               Course titles beyond the published pathway sequences are representative and may differ from the current Course Catalog.
             </p>
-            <p className="font-mono text-[11px]">Your quiz answers and plan are saved in this browser, and in your account only if you sign in. They also leave your device when you ask the AI advisor (your question, answers and plan) upload a screenshot (the image is read by an AI service and not stored here), or post on the Advice Board (anonymous; the text is checked by an AI service first). The site also counts visits anonymously (a random ID, no name, email or IP).</p>
+            <p className="font-mono text-[11px]">Your quiz answers and plan are saved in this browser, and in your account only if you sign in. They also leave your device when you ask the AI advisor (your question, answers and plan) upload a screenshot (the image is read by an AI service and not stored here), or post on the Advice Board (anonymous; the text is checked by an AI service first). Shared links save only the course list (no name, email or student ID) and expire after 90 days. The site also counts visits and feature use anonymously (a random ID or totals only, no name, email or IP).</p>
             <p className="pt-1 text-[13px] font-medium text-ink">Made by Rutvik D.</p>
           </div>
         </footer>

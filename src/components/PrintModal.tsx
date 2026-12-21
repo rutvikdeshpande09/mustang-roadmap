@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Copy, Printer, X } from "lucide-react";
 import Logo from "./Logo";
 import { CATS, Grade, PATHWAYS, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
+import { bump } from "@/lib/usage";
 import { Plan, PlanKind, Profile, analyze, gradeStats, planAsText, resolved, sumCredits } from "@/lib/planner";
 
 const GRADES: Grade[] = [9, 10, 11, 12];
@@ -37,7 +38,7 @@ export default function PrintModal({ plans, overrides, profile, onClose }: { pla
             </select>
           )}
           <button className="btn-ghost" onClick={copy}><Copy size={14} /> {copied ? "Copied" : "Copy as text"}</button>
-          <button className="btn-navy" onClick={() => window.print()}><Printer size={15} /> Print / Save PDF</button>
+          <button className="btn-navy" onClick={() => { bump(both ? "print_all" : `print_${which}`); window.print(); }}><Printer size={15} /> Print / Save PDF</button>
           <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full border border-line hover:border-ink"><X size={16} /></button>
         </div>
 

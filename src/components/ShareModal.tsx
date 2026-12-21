@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Check, Copy, Link2, X } from "lucide-react";
 import { PATHWAYS } from "@/data/mhhsData";
 import { Plan, PlanKind, Profile, resolved, sumCredits } from "@/lib/planner";
+import { bump } from "@/lib/usage";
 import { useStored } from "@/lib/useStored";
 
 const LABEL: Record<PlanKind, string> = { basic: "Essentials plan", balanced: "Balanced plan", rigor: "High-Rigor plan", mine: "My plan" };
@@ -30,6 +31,7 @@ export default function ShareModal({ plans, overrides, profile, onClose }: { pla
       const r = await fetch("/api/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ snapshot }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
+      bump(`share_${which}`);
       setLinks((l) => [{ token: j.token, revokeKey: j.revokeKey, label: LABEL[which] }, ...l]);
     } catch (e) { setErr((e as Error).message === "busy" ? "Too many links just now. Try again in a bit." : "Couldn't make a link right now. Try again later."); }
     setBusy(false);

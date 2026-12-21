@@ -1,9 +1,10 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Plan, PlanKind, resolved, sumCredits } from "@/lib/planner";
 import { GRADES, GpaRow, LetterGrade, computeGpa } from "@/lib/gpa";
+import { bump } from "@/lib/usage";
 import { useStored } from "@/lib/useStored";
 
 const LABEL: Record<PlanKind, string> = { basic: "Essentials", balanced: "Balanced", rigor: "High-Rigor", mine: "My plan" };
@@ -12,6 +13,7 @@ const f = (n: number | null) => (n === null ? "—" : n.toFixed(2));
 export default function GpaModal({ plans, overrides, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; onClose: () => void }) {
   const [which, setWhich] = useState<PlanKind>("balanced");
   const [picked, setPicked] = useStored<Record<string, LetterGrade>>("mr_gpa_grades", {});
+  useEffect(() => { bump("gpa_opened"); }, []);
   const hasMine = plans.mine.slots.length > 0;
   const rows = useMemo(() => resolved(plans[which], overrides), [plans, which, overrides]);
   const key = (slotId: string) => `${which}:${slotId}`;
