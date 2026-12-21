@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import AnimatedNumber from "./AnimatedNumber";
 import { useModal } from "@/lib/useModal";
 import { PathwayId } from "@/data/mhhsData";
 import { GenKind, Plan, Profile, buildPlan, courseOf, resolved, sumCredits } from "@/lib/planner";
@@ -50,7 +51,7 @@ export default function ChangesModal({ plans, overrides, profile, pathway, onClo
           {[["Classes", before.classes, after.classes], ["Credits", before.credits, after.credits], ["Honors/AP", before.weighted, after.weighted]].map(([t, a, b]) => (
             <div key={t as string} className="rounded-[10px] border border-line p-3">
               <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-slate2">{t as string}</p>
-              <p className="display text-[26px] leading-none text-navy">{b as number}</p>
+              <p className="display text-[26px] leading-none text-navy"><AnimatedNumber value={b as number} digits={0} /></p>
               <p className="mt-1 text-[11.5px] text-slate2">was {a as number} · {d(a as number, b as number)}</p>
             </div>
           ))}

@@ -6,10 +6,10 @@ import { X } from "lucide-react";
 import { Plan, PlanKind, resolved, sumCredits } from "@/lib/planner";
 import { GRADES, GpaRow, LetterGrade, computeGpa } from "@/lib/gpa";
 import { bump } from "@/lib/usage";
+import AnimatedNumber from "./AnimatedNumber";
 import { useStored } from "@/lib/useStored";
 
 const LABEL: Record<PlanKind, string> = { basic: "Essentials", balanced: "Balanced", rigor: "High-Rigor", mine: "My plan" };
-const f = (n: number | null) => (n === null ? "—" : n.toFixed(2));
 
 export default function GpaModal({ plans, overrides, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; onClose: () => void }) {
   useModal(onClose);
@@ -52,7 +52,7 @@ export default function GpaModal({ plans, overrides, onClose }: { plans: Record<
           ].map(([t, v, s]) => (
             <div key={t as string} className="rounded-[10px] border border-line p-3">
               <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-slate2">{t as string}</p>
-              <p className="display text-[34px] leading-none text-navy">{f(v as number | null)}</p>
+              <p className="display text-[34px] leading-none text-navy"><AnimatedNumber value={v as number | null} /></p>
               <p className="mt-1 text-[11.5px] text-slate2">{s as string}</p>
             </div>
           ))}
