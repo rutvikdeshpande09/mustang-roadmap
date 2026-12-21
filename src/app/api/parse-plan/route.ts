@@ -17,7 +17,7 @@ Rules: keep the course names as written; keep "AP" and "Honors" in the name; one
 export async function POST(req: NextRequest) {
   const key = process.env.GROQ_API_KEY;
   if (!key) return NextResponse.json({ error: "not_configured" }, { status: 503 });
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anon";
+  const ip = (req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()) || "anon";
   if (limited(ip)) return NextResponse.json({ error: "busy" }, { status: 429 });
 
   let image = "";

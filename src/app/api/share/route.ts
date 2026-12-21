@@ -15,7 +15,7 @@ function limited(ip: string, max: number) {
   if (!h || now - h.t > 3_600_000) { hits.set(ip, { n: 1, t: now }); return false; }
   h.n++; return h.n > max;
 }
-const ipOf = (req: NextRequest) => req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anon";
+const ipOf = (req: NextRequest) => (req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()) || "anon";
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const txt = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const isTok = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{20,64}$/.test(s);

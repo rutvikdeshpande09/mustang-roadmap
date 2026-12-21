@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useModal } from "@/lib/useModal";
 import { createPortal } from "react-dom";
 import { Check, Copy, Link2, X } from "lucide-react";
 import { PATHWAYS } from "@/data/mhhsData";
@@ -11,6 +12,7 @@ const LABEL: Record<PlanKind, string> = { basic: "Essentials plan", balanced: "B
 type Saved = { token: string; revokeKey: string; label: string; off?: boolean };
 
 export default function ShareModal({ plans, overrides, profile, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; profile: Profile; onClose: () => void }) {
+  useModal(onClose);
   const [which, setWhich] = useState<PlanKind>("balanced");
   const [links, setLinks] = useStored<Saved[]>("mr_share_links", []);
   const [busy, setBusy] = useState(false);

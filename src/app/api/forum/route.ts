@@ -20,7 +20,7 @@ function limited(bucket: string, ip: string, max: number) {
   if (!h || now - h.t > 3_600_000) { hits.set(k, { n: 1, t: now }); return false; }
   h.n++; return h.n > max;
 }
-const ipOf = (req: NextRequest) => req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anon";
+const ipOf = (req: NextRequest) => (req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()) || "anon";
 const clean = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const isId = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f-]{36}$/i.test(s);
 

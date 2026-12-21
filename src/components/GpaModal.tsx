@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { useModal } from "@/lib/useModal";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Plan, PlanKind, resolved, sumCredits } from "@/lib/planner";
@@ -11,6 +12,7 @@ const LABEL: Record<PlanKind, string> = { basic: "Essentials", balanced: "Balanc
 const f = (n: number | null) => (n === null ? "—" : n.toFixed(2));
 
 export default function GpaModal({ plans, overrides, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; onClose: () => void }) {
+  useModal(onClose);
   const [which, setWhich] = useState<PlanKind>("balanced");
   const [picked, setPicked] = useStored<Record<string, LetterGrade>>("mr_gpa_grades", {});
   useEffect(() => { bump("gpa_opened"); }, []);

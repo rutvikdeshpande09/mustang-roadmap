@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
   if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY && !process.env.ANTHROPIC_API_KEY)
     return NextResponse.json({ error: "not_configured" }, { status: 503 });
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ip = (req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()) ?? "unknown";
   if (limited(ip)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
 
   let body: { messages?: { role: string; content: string }[]; context?: string };

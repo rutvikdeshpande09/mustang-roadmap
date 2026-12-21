@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useModal } from "@/lib/useModal";
 import { createPortal } from "react-dom";
 import { Copy, Printer, X } from "lucide-react";
 import Logo from "./Logo";
@@ -11,6 +12,7 @@ const GRADES: Grade[] = [9, 10, 11, 12];
 const LABEL: Record<PlanKind, string> = { basic: "Option A — Essentials / Standard A–G", balanced: "Option B — Balanced", rigor: "Option C — High-Rigor", mine: "My plan" };
 
 export default function PrintModal({ plans, overrides, profile, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; profile: Profile; onClose: () => void }) {
+  useModal(onClose);
   const [name, setName] = useState("");
   const [both, setBoth] = useState(true);
   const [which, setWhich] = useState<PlanKind>("basic");
