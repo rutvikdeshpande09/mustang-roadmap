@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Copy, Printer, X } from "lucide-react";
 import Logo from "./Logo";
 import { CATS, Grade, PATHWAYS, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
@@ -22,7 +23,8 @@ export default function PrintModal({ plans, overrides, profile, onClose }: { pla
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked */ }
   };
 
-  return (
+  // Render outside the app shell: the shell is .no-print (display:none when printing), which blanked the page.
+  return createPortal(
     <div className="print-overlay fixed inset-0 z-50 overflow-y-auto bg-ink/40 p-4 md:p-8" role="dialog" aria-modal="true" aria-label="Export plan">
       <div className="print-sheet mx-auto max-w-[900px] rounded-[14px] bg-white shadow-2xl">
         <div className="no-print flex flex-wrap items-center gap-3 border-b border-line p-4">
@@ -104,6 +106,7 @@ export default function PrintModal({ plans, overrides, profile, onClose }: { pla
           </section>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
