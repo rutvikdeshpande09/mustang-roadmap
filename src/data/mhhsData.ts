@@ -73,6 +73,8 @@ export const SCHEDULE_RULES = {
     "A grade of C or above is required for UC/CSU A–G credit and to advance to the next level of a CTE pathway.",
   gpa: { regular: 4.0, weighted: 5.0 },
   maxWeightedPerYear: 2,
+  /** 2026–27 Course Catalog: "a maximum of 2-3 AP courses per year" */
+  maxApPerYear: 3,
   weightedNote:
     "MHHS recommends no more than 2 Honors/AP courses per year. An A in Honors/AP earns 5.0 instead of 4.0.",
 };
@@ -157,19 +159,19 @@ const core: Course[] = [
   mk("precalc", "Pre-Calculus", "math", [11, 12], "Functions, trigonometry, series — the 4th year of math UC recommends.", { num: "304", lvl: 4, pre: ["math3", "math3h"], preText: "Math 3" }),
   mk("stats", "Statistics", "math", [11, 12], "Data, probability and inference. A strong 4th math for most majors.", { num: "305", lvl: 4, up: "apstats", pre: ["math3", "math3h"], preText: "Math 3" }),
   mk("apstats", "AP Statistics", "math", [11, 12], "College-level statistics. AP exam in May.", { num: "325", lvl: 4, w: "ap", uc: true, pre: ["math3", "math3h"], preText: "Math 3" }),
-  mk("apcalcab", "AP Calculus AB", "math", [11, 12], "Limits, derivatives, integrals. AP exam in May.", { num: "326", lvl: 5, w: "ap", uc: true, pre: ["precalc"], preText: "Pre-Calculus" }),
-  mk("apcalcbc", "AP Calculus BC", "math", [12], "Calculus AB topics plus series and more. AP exam in May.", { num: "327", lvl: 6, w: "ap", uc: true, pre: ["apcalcab", "precalc"], preText: "Pre-Calculus or AP Calculus AB" }),
+  mk("apcalcab", "AP Calculus AB", "math", [11, 12], "Limits, derivatives, integrals. AP exam in May.", { num: "326", lvl: 5, w: "ap", uc: true, pre: ["math3h", "precalc"], preText: "Math 3 Honors or Pre-Calculus (C or better both semesters)" }),
+  mk("apcalcbc", "AP Calculus BC", "math", [12], "Calculus AB topics plus series and more. AP exam in May.", { num: "327", lvl: 6, w: "ap", uc: true, pre: ["apcalcab"], preText: "AP Calculus AB (C or better both semesters)" }),
 
   // Science
   mk("bio", "Biology", "science", [9], "Cells, genetics, evolution and ecology with lab work.", { num: "400", up: "bioh" }),
   mk("bioh", "Biology Honors", "science", [9], "Deeper molecular biology and lab design.", { num: "410", w: "honors", uc: false }),
-  mk("apbio", "AP Biology", "science", [11, 12], "College-level biology. AP exam in May.", { num: "420", w: "ap", uc: true, pre: ["bio", "bioh", "chem", "chemh"], preText: "Biology and Chemistry" }),
-  mk("chem", "Chemistry", "science", [10, 11, 12], "Matter, reactions and the periodic table with labs.", { num: "405", up: "chemh", pre: ["bio", "bioh"], preText: "Biology" }),
-  mk("chemh", "Chemistry Honors", "science", [10, 11, 12], "Quantitative chemistry and lab investigation.", { num: "415", w: "honors", uc: true, pre: ["bio", "bioh"], preText: "Biology" }),
-  mk("apchem", "AP Chemistry", "science", [11, 12], "College-level chemistry. AP exam in May.", { num: "425", w: "ap", uc: true, pre: ["chem", "chemh"], preText: "Chemistry" }),
+  mk("apbio", "AP Biology", "science", [11, 12], "College-level biology. AP exam in May.", { num: "420", w: "ap", uc: true, pre: ["chem", "chemh"], preText: "Biology (or Principles of Biomedical Science) and Chemistry, B or better" }),
+  mk("chem", "Chemistry", "science", [10, 11, 12], "Matter, reactions and the periodic table with labs.", { num: "405", up: "chemh", pre: ["bio", "bioh", "pbs"], preText: "Biology or Principles of Biomedical Science" }),
+  mk("chemh", "Chemistry Honors", "science", [10, 11, 12], "Quantitative chemistry and lab investigation.", { num: "415", w: "honors", uc: true, pre: ["bio", "bioh", "pbs"], preText: "Biology or Principles of Biomedical Science" }),
+  mk("apchem", "AP Chemistry", "science", [11, 12], "College-level chemistry. AP exam in May.", { num: "425", w: "ap", uc: true, pre: ["chem", "chemh"], preText: "Chemistry and Math 3, B or better" }),
   mk("physics", "Physics in the Universe", "science", [10, 11, 12], "Motion, energy, waves and the universe, with labs.", { num: "406", up: "physh", pre: ["bio", "bioh"], preText: "Biology" }),
-  mk("physh", "Physics Honors", "science", [11, 12], "Accelerated physics with more math.", { num: "416", w: "honors", uc: true, pre: ["physics", "chem", "chemh"], preText: "Physics or Chemistry, and Math 2" }),
-  mk("appc", "AP Physics C: Mechanics", "science", [12], "Calculus-based mechanics. AP exam in May.", { num: "426", w: "ap", uc: true, pre: ["physics", "physh", "precalc", "apcalcab"], preText: "Physics and Pre-Calculus/Calculus" }),
+  mk("physh", "Physics Honors", "science", [11, 12], "Accelerated physics with more math.", { num: "416", w: "honors", uc: true, pre: ["math3h", "precalc", "apcalcab"], preText: "Math 3 Honors or higher" }),
+  mk("appc", "AP Physics C: Mechanics", "science", [11, 12], "Calculus-based mechanics. AP exam in May.", { num: "426", w: "ap", uc: true, pre: ["physh"], preText: "Physics Honors (B or better), and AP Calculus AB at the same time or earlier" }),
   mk("earth", "Earth & Space Science", "science", [10, 11, 12], "Earth systems, astronomy and climate.", { num: "408" }),
   mk("apes", "AP Environmental Science", "science", [11, 12], "College-level environmental science. AP exam in May.", { num: "427", w: "ap", uc: true, pre: ["bio", "bioh", "chem", "chemh"], preText: "Biology and Chemistry" }),
 
@@ -423,6 +425,38 @@ export const PATHWAYS: Record<PathwayId, Pathway> = {
 };
 export const PATHWAY_ORDER: PathwayId[] = ["biomed", "cs", "engineering", "business", "culinary", "digital", "performing", "humanities"];
 
+/* ───────────────────────── What to prioritize ─────────────────────────
+ * Student advice, not school policy. Engineering comes from an interview with an MHHS senior on that path (Dec 2026).
+ * Biomed is second-hand from the same interview, so it is labelled that way. Add other pathways after talking to students in them. */
+export interface Priority { source: string; essential: string[]; depends: { ids: string[]; when: string }[]; nice: string[]; tips: string[] }
+export const PRIORITIES: Partial<Record<PathwayId, Priority>> = {
+  engineering: {
+    source: "From an MHHS senior on the engineering path",
+    essential: ["math3h", "apcalcab", "apcalcbc", "chemh", "physh"],
+    depends: [
+      { ids: ["appc"], when: "Mechanical or electrical engineering" },
+      { ids: ["apchem"], when: "Chemical or biomedical engineering" },
+      { ids: ["apbio"], when: "Biomedical engineering" },
+    ],
+    nice: ["bioh", "eng9h"],
+    tips: [
+      "Try not to take AP Chemistry and AP Physics C in the same year. Students who do often give up on one of them.",
+      "Third-year engineering (CIM) is project-based, so it is a different kind of hard from the test-heavy second year (POE).",
+      "Pick hard classes because they help with what you want to do, not for the GPA boost.",
+    ],
+  },
+  biomed: {
+    source: "Second-hand, from an MHHS senior with friends in biomed",
+    essential: ["apbio", "apchem"],
+    depends: [],
+    nice: [],
+    tips: [
+      "AP Physics C is usually not worth it here unless you want engineering too.",
+      "The course catalog says biomed students don't need freshman Biology. Ask your counselor before you drop it.",
+    ],
+  },
+};
+
 /* ───────────────────────────── Quiz ───────────────────────────── */
 
 export interface QuizOption {
@@ -479,8 +513,8 @@ export const QUIZ: QuizStep[] = [
     title: "How busy do you want to be?", hint: "",
     options: [
       { id: "light", label: "Chill", sub: "Sports, family and sleep come first." },
-      { id: "steady", label: "A few hard classes", sub: "Honors or AP where I'm strong." },
-      { id: "heavy", label: "Challenge me", sub: "I'm aiming for top colleges." },
+      { id: "steady", label: "A few hard classes", sub: "Honors or AP where I'm strong. Counselors suggest about 2 a year." },
+      { id: "heavy", label: "Challenge me", sub: "I'm aiming for top colleges. No Honors limit, but we put the classes that matter most first." },
     ],
   },
   {

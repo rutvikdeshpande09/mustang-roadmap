@@ -11,9 +11,9 @@ const LABEL: Record<GenKind, string> = { basic: "Essentials", balanced: "Balance
 const GRADES = [9, 10, 11, 12] as const;
 type Change = { grade: number; kind: "swap" | "add" | "remove"; from?: string; to?: string };
 
-export default function ChangesModal({ plans, overrides, profile, pathway, onClose }: { plans: Record<string, Plan>; overrides: Record<string, string>; profile: Profile; pathway: PathwayId; onClose: () => void }) {
+export default function ChangesModal({ plans, overrides, profile, pathway, initial, onClose }: { plans: Record<string, Plan>; overrides: Record<string, string>; profile: Profile; pathway: PathwayId; initial: GenKind; onClose: () => void }) {
   useModal(onClose);
-  const [which, setWhich] = useState<GenKind>("balanced");
+  const [which, setWhich] = useState<GenKind>(initial);
 
   const { changes, before, after } = useMemo(() => {
     const base = buildPlan(which, profile, pathway);

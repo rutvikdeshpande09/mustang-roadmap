@@ -11,11 +11,11 @@ import { Plan, PlanKind, Profile, analyze, gradeStats, planAsText, resolved, sum
 const GRADES: Grade[] = [9, 10, 11, 12];
 const LABEL: Record<PlanKind, string> = { basic: "Option A — Essentials / Standard A–G", balanced: "Option B — Balanced", rigor: "Option C — High-Rigor", mine: "My plan" };
 
-export default function PrintModal({ plans, overrides, profile, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; profile: Profile; onClose: () => void }) {
+export default function PrintModal({ plans, overrides, profile, initial, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; profile: Profile; initial: PlanKind; onClose: () => void }) {
   useModal(onClose);
   const [name, setName] = useState("");
   const [both, setBoth] = useState(true);
-  const [which, setWhich] = useState<PlanKind>("basic");
+  const [which, setWhich] = useState<PlanKind>(initial);
   const [copied, setCopied] = useState(false);
   const hasMine = plans.mine.slots.length > 0;
   const kinds: PlanKind[] = both ? (["basic", "balanced", "rigor", ...(hasMine ? ["mine"] : [])] as PlanKind[]) : [which];

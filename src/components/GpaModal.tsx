@@ -11,9 +11,9 @@ import { useStored } from "@/lib/useStored";
 
 const LABEL: Record<PlanKind, string> = { basic: "Essentials", balanced: "Balanced", rigor: "High-Rigor", mine: "My plan" };
 
-export default function GpaModal({ plans, overrides, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; onClose: () => void }) {
+export default function GpaModal({ plans, overrides, initial, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; initial: PlanKind; onClose: () => void }) {
   useModal(onClose);
-  const [which, setWhich] = useState<PlanKind>("balanced");
+  const [which, setWhich] = useState<PlanKind>(initial);
   const [picked, setPicked] = useStored<Record<string, LetterGrade>>("mr_gpa_grades", {});
   useEffect(() => { bump("gpa_opened"); }, []);
   const hasMine = plans.mine.slots.length > 0;

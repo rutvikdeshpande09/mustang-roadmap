@@ -11,9 +11,9 @@ import { useStored } from "@/lib/useStored";
 const LABEL: Record<PlanKind, string> = { basic: "Essentials plan", balanced: "Balanced plan", rigor: "High-Rigor plan", mine: "My plan" };
 type Saved = { token: string; revokeKey: string; label: string; off?: boolean };
 
-export default function ShareModal({ plans, overrides, profile, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; profile: Profile; onClose: () => void }) {
+export default function ShareModal({ plans, overrides, profile, initial, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; profile: Profile; initial: PlanKind; onClose: () => void }) {
   useModal(onClose);
-  const [which, setWhich] = useState<PlanKind>("balanced");
+  const [which, setWhich] = useState<PlanKind>(initial);
   const [links, setLinks] = useStored<Saved[]>("mr_share_links", []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

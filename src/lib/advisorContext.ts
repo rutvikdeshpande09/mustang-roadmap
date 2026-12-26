@@ -13,7 +13,7 @@ export function buildContext(profile: Profile | null, overrides: Record<string, 
   for (const kind of ["basic", "balanced", "rigor"] as const) {
     const plan = applyEdits(buildPlan(kind, profile, active), overrides);
     const a = analyze(plan, overrides);
-    lines.push(`\n${kind === "basic" ? "Option A Essentials (about 2 Honors/AP a year)" : kind === "balanced" ? "Option B Balanced (3-4 Honors/AP a year)" : "Option C High-Rigor (3-5 Honors/AP a year, AP Calc/AP sciences, 7th class)"} plan (${a.total} credits; graduation ${a.gradOK ? "met" : "NOT met"}; A-G ${a.agOK ? "met" : "gap"}):`);
+    lines.push(`\n${kind === "basic" ? "Option A Essentials (about 2 Honors/AP a year)" : kind === "balanced" ? "Option B Balanced (3-4 Honors/AP a year)" : "Option C High-Rigor (no Honors limit, pathway-essential classes first, at most 3 APs suggested a year, 7th class unless workload is light)"} plan (${a.total} credits; graduation ${a.gradOK ? "met" : "NOT met"}; A-G ${a.agOK ? "met" : "gap"}):`);
     for (const g of [9, 10, 11, 12]) {
       const names = resolved(plan, overrides).filter((r) => r.slot.grade === g).map((r) => r.course.name + (r.course.weight === "ap" ? " (AP)" : r.course.weight === "honors" ? " (H)" : ""));
       lines.push(`  Grade ${g}: ${names.join("; ")}`);
@@ -39,6 +39,7 @@ export const SYSTEM_PROMPT = `You are the Mustang Roadmap advisor, a friendly pl
 Ground rules:
 - Facts you can rely on: ${SCHEDULE_RULES.periods}; ${SCHEDULE_RULES.totalCredits} credits to graduate (10 per year-long course); ${SCHEDULE_RULES.minGradeWhy}; weighted GPA A=5.0 in Honors/AP vs 4.0; ${SCHEDULE_RULES.weightedNote}
 - Graduation vs UC/CSU A-G: ${GRAD_REQS.map((r) => `${r.label}: ${r.grad} / ${r.ag}`).join(" | ")}.
+- The 2026-27 Course Catalog recommends a maximum of 2-3 AP courses per year. Math 3 Honors (C or better) can go straight to AP Calculus AB; Pre-Calculus is optional. One year of dance can cover the second PE year with a passed FITNESSGRAM and a pre-approved PE waiver.
 - Pathway sequences: ${Object.values(PATHWAYS).map((p) => `${p.name}: ${p.seq.map((s) => s.options.map((o) => COURSES[o].name).join(" or ")).join(" → ")}`).join(" || ")}.
 - You do NOT know which courses are offered or open in a given year, teacher recommendations, deadlines, or a student's real transcript. Say so, and send them to their counselor or the current MHHS Course Catalog / Aeries for anything official.
 - Never invent courses, clubs, dates or policies. If unsure, say you are unsure.

@@ -6,7 +6,9 @@ import {
 
 export type GenKind = "basic" | "balanced" | "rigor";
 export type PlanKind = GenKind | "mine";
-/** Honors/AP classes per year each option is built around. (MHHS suggests about 2 as a typical load.) */
+/** The plan each "How busy do you want to be?" answer opens. */
+export const planForWorkload = (w: string): GenKind => (w === "heavy" ? "rigor" : w === "steady" ? "balanced" : "basic");
+/** Honors/AP classes per year each option is built around. For High-Rigor this only guides what we suggest; it is not shown as a limit. */
 export const WEIGHT_CAPS: Record<PlanKind, Record<number, number>> = {
   basic: { 9: 2, 10: 2, 11: 2, 12: 2 },
   balanced: { 9: 3, 10: 3, 11: 4, 12: 4 },
@@ -20,6 +22,7 @@ export type SlotCat =
 export interface Profile {
   subjects: string[]; careers: string[]; math: string; workload: string;
   language: string; languageOther?: string; background?: string; creative: string; vibe: string[];
+  /** use a dance class for the second year of PE (needs a PE waiver) */ dancePE?: boolean;
 }
 export const EMPTY_PROFILE: Profile = {
   subjects: [], careers: [], math: "m1", workload: "steady", language: "spanish", languageOther: "", background: "", creative: "art", vibe: [],
@@ -33,7 +36,7 @@ export interface Slot {
   courseId: string;
   seventh?: boolean;
 }
-export interface Plan { kind: PlanKind; pathway: PathwayId; slots: Slot[]; outside?: { language: string } }
+export interface Plan { kind: PlanKind; pathway: PathwayId; slots: Slot[]; outside?: { language: string }; dancePE?: boolean }
 
 /* ─────────── Pathway scoring ─────────── */
 
@@ -81,8 +84,9 @@ function mathSeq(placement: string, kind: GenKind): (Pair | null)[] {
     m2: [["math2h", null], ["math3", "math3h"], ["precalc", null], null],
   };
   const rig: Record<string, Pair[]> = {
-    m1: [["math1", null], ["math2h", null], ["math3h", null], ["precalc", null]],
-    m2: [["math2h", null], ["math3h", null], ["precalc", null], ["apcalcab", null]],
+    // Math 3 Honors goes straight to AP Calculus AB (2026–27 catalog); Pre-Calculus is optional
+    m1: [["math1", null], ["math2h", null], ["math3h", null], ["apcalcab", null]],
+    m2: [["math2h", null], ["math3h", null], ["apcalcab", null], ["apcalcbc", null]],
   };
   if (placement === "m3") placement = "m2"; // Math 3 is not offered in 9th grade
   return (kind === "rigor" ? rig : bal)[placement] ?? bal.m1;
@@ -101,7 +105,10 @@ export function buildPlan(kind: GenKind, profile: Profile, pathwayId: PathwayId)
 
   // science: sequential picks for the 3rd/4th year
   const sciPrefs = rigor
-    ? pathwayId === "biomed" ? ["apbio", "apchem"] : pathway.lean === "stem" ? ["physics", "apchem"] : ["apes", "apbio"]
+    ? pathwayId === "biomed" ? ["apbio", "apchem"]
+    // AP Physics C needs Physics Honors, which needs Math 3 Honors: only reachable if you start in Math 2
+    : pathwayId === "engineering" ? (profile.math === "m1" ? ["physics", "physh"] : ["physics", "appc"])
+    : pathway.lean === "stem" ? ["physics", "apchem"] : ["apes", "apbio"]
     : kind === "balanced" ? (pathway.lean === "stem" ? ["physics", "apes"] : ["earth", "apes"])
     : pathway.lean === "stem" ? ["physics", "earth"] : ["earth", "physics"];
   const sci3 = sciPrefs[0], sci4 = sciPrefs[1];
@@ -115,10 +122,13 @@ export function buildPlan(kind: GenKind, profile: Profile, pathwayId: PathwayId)
   const covered = pathway.vapa;
   const usedMathMax = Math.max(...math.filter(Boolean).map((m) => COURSES[m![0]].mathLevel ?? 0));
   // free slots (open electives, or world-language slots freed by outside credit) fill in this order
-  let perfLevel = 0; const perfGrades = new Set<number>();
-  const misc: string[] = covered
+  const dancePE = !!profile.dancePE && profile.creative === "dance";
+  const danceInPE = dancePE && pathwayId !== "performing"; // the dance pathway already has a dance class every year
+  let perfLevel = danceInPE ? 4 : 0; const perfGrades = new Set<number>();
+  const inPathway = new Set(pathway.seq.flatMap((x) => x.options)); // so an elective never repeats a pathway class
+  const misc: string[] = [...(covered
     ? [...(usedMathMax < 4 && !seven ? ["stats"] : []), "psych", "leadership", "online", "yearbook"]
-    : perfCreative ? ["psych", "leadership", "online", "yearbook"] : ["art1", "psych", "leadership", "online"];
+    : perfCreative ? ["psych", "leadership", "online", "yearbook"] : ["art1", "psych", "leadership", "online", "yearbook"]), "crimjust", "guitar"].filter((c) => !inPathway.has(c));
   const nextOpen = (g: Grade): string => {
     if (!covered && perfCreative && !perfGrades.has(g) && perfLevel < 4) { perfGrades.add(g); return `${perfCreative}${++perfLevel}`; }
     const i = misc.findIndex((c) => c !== "stats" || g === 12); // Statistics needs Math 3 done in an earlier year
@@ -131,7 +141,8 @@ export function buildPlan(kind: GenKind, profile: Profile, pathwayId: PathwayId)
 
   for (const g of [9, 10, 11, 12] as Grade[]) {
     for (const raw of template[g]) {
-      const spec = raw.cat === "language" && langDone ? { ...raw, cat: "open" as SlotCat, label: "Open Elective" } : raw;
+      const spec = raw.cat === "language" && langDone ? { ...raw, cat: "open" as SlotCat, label: "Open Elective" }
+        : raw.cat === "pe" && g === 10 && dancePE ? { ...raw, cat: "open" as SlotCat, label: danceInPE ? "Dance (counts for PE)" : "Open Elective" } : raw;
       const n = (counters[`${g}-${spec.cat}`] = (counters[`${g}-${spec.cat}`] ?? 0) + 1);
       let base = ""; let up: string | null = null;
       switch (spec.cat) {
@@ -154,7 +165,7 @@ export function buildPlan(kind: GenKind, profile: Profile, pathwayId: PathwayId)
           break;
         }
         case "open": {
-          base = nextOpen(g);
+          base = spec.label === "Dance (counts for PE)" ? "dance1" : nextOpen(g);
           up = COURSES[base].upgrade ?? null; break;
         }
       }
@@ -177,22 +188,26 @@ export function buildPlan(kind: GenKind, profile: Profile, pathwayId: PathwayId)
     for (const g of [9, 10, 11, 12] as Grade[]) {
       let count = slots.filter((s) => s.grade === g && isWeighted(s.courseId)).length;
       const cands = upgradeCandidates[g].sort((a, b) => order.indexOf(a.slot.cat) - order.indexOf(b.slot.cat));
+      let aps = slots.filter((s) => s.grade === g && COURSES[s.courseId].weight === "ap").length;
       for (const c of cands) {
         if (count >= WEIGHT_CAPS[kind][g]) break;
-        c.slot.courseId = c.up; count++;
+        const isAP = COURSES[c.up].weight === "ap";
+        if (isAP && aps >= SCHEDULE_RULES.maxApPerYear) continue; // the classes that matter most to the pathway come first in `order`
+        if (c.up === "physh" && !slots.some((s) => s.grade < g && s.courseId === "math3h")) continue;
+        c.slot.courseId = c.up; count++; if (isAP) aps++;
       }
       // still below target: swap generic electives for AP electives (AP Psychology, AP Human Geography, AP Seminar)
       if (kind !== "basic") {
         const generic = new Set(["psych", "leadership", "online", "yearbook", "stats"]);
         const apPool = ["appsych", "aphg", "apsem"].filter((id) => COURSES[id].grades.includes(g) && !slots.some((s) => s.courseId === id));
         for (const s of slots.filter((x) => x.grade === g && x.cat === "open" && generic.has(x.courseId))) {
-          if (count >= WEIGHT_CAPS[kind][g] || !apPool.length) break;
-          s.courseId = apPool.shift()!; count++;
+          if (count >= WEIGHT_CAPS[kind][g] || aps >= SCHEDULE_RULES.maxApPerYear || !apPool.length) break;
+          s.courseId = apPool.shift()!; count++; aps++;
         }
       }
     }
   }
-  return { kind, pathway: pathwayId, slots, outside: langDone ? { language: profile.languageOther?.trim() || "a world language" } : undefined };
+  return { kind, pathway: pathwayId, slots, outside: langDone ? { language: profile.languageOther?.trim() || "a world language" } : undefined, dancePE };
 }
 
 /* ─────────── Analysis ─────────── */
@@ -239,8 +254,14 @@ export function gradeStats(plan: Plan, overrides: Record<string, string>, grade:
   const weighted = courses.filter((c) => c.weight !== "regular").length;
   const outsideDay = courses.filter((c) => c.source === "delta").length; // taken outside the school day
   const outsideWeighted = courses.filter((c) => c.source && c.weight !== "regular").length; // Delta classes you chose are not counted against the target
-  const cap = WEIGHT_CAPS[plan.kind][grade];
-  return { credits, weighted, periods: ss.length - outsideDay, outsideDay, cap, over: weighted - outsideWeighted > cap };
+  const cap = plan.kind === "rigor" ? null : WEIGHT_CAPS[plan.kind][grade]; // "Challenge me" has no Honors/AP limit
+  const aps = courses.filter((c) => c.weight === "ap").length;
+  const has = (id: string) => courses.some((c) => c.id === id);
+  const periods = ss.length - outsideDay;
+  return {
+    credits, weighted, periods, outsideDay, cap, over: cap !== null && weighted - outsideWeighted > cap,
+    aps, manyAPs: aps > SCHEDULE_RULES.maxApPerYear, hardPair: has("apchem") && has("appc"), short: Math.max(0, 6 - periods),
+  };
 }
 export const sumCredits = (c: Course) => Object.values(c.credits).reduce((a, b) => a + (b ?? 0), 0);
 
@@ -252,7 +273,9 @@ export function analyze(plan: Plan, overrides: Record<string, string>) {
   const list = resolved(plan, overrides).map((x) => x.course);
   const earned: Record<Dept, number> = { english: 0, math: 0, science: 0, history: 0, language: 0, vapa: 0, pe: 0, health: 0, elective: 0 };
   for (const c of list) for (const [d, v] of Object.entries(c.credits)) earned[d as Dept] += v as number;
-  const need = (id: string) => GRAD_REQS.find((r) => r.id === id)!.credits;
+  // An approved PE waiver plus one year of dance covers the second PE year (10 credits at most)
+  const danceWaiver = !!plan.dancePE && list.some((c) => /^dance\d$|^hiphop$/.test(c.id));
+  const need = (id: string) => GRAD_REQS.find((r) => r.id === id)!.credits - (id === "pe" && danceWaiver ? 10 : 0);
   const langVapa = Math.min(10, earned.language + earned.vapa);
   const used =
     Math.min(earned.english, need("english")) + Math.min(earned.math, need("math")) +
@@ -266,7 +289,7 @@ export function analyze(plan: Plan, overrides: Record<string, string>) {
     { id: "science", label: "Science", have: earned.science, need: need("science") },
     { id: "history", label: "History", have: earned.history, need: need("history") },
     { id: "language", label: "Language / VAPA", have: earned.language + earned.vapa, need: 10 },
-    { id: "pe", label: "PE", have: earned.pe, need: need("pe") },
+    { id: "pe", label: danceWaiver ? "PE (dance covers year 2)" : "PE", have: earned.pe, need: need("pe") },
     { id: "health", label: "Health / Living", have: earned.health, need: need("health") },
     { id: "elective", label: "Electives", have: electives, need: need("elective") },
   ].map((r) => ({ ...r, met: r.have >= r.need }));
@@ -283,7 +306,7 @@ export function analyze(plan: Plan, overrides: Record<string, string>) {
   });
   const gradOK = grad.every((g) => g.met) && total >= SCHEDULE_RULES.totalCredits;
   const agOK = ag.every((a) => a.status !== "gap");
-  return { total, grad, ag, gradOK, agOK, outside: plan.outside };
+  return { total, grad, ag, gradOK, agOK, outside: plan.outside, danceWaiver };
 }
 
 /* ─────────── Swap options & prerequisites ─────────── */

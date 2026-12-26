@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { AlertTriangle, Check, Circle, ImagePlus, Link2, Minus, Printer, RotateCcw, Sparkles, X } from "lucide-react";
-import { AG_AREAS, AGArea, CATS, CAT_ORDER, CatKey, COURSES, Course, DEPT_LABEL, Dept, Grade, PATHWAYS, PATHWAY_ORDER, PERFORMING_VARIANTS, PathwayId, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
+import { AG_AREAS, AGArea, CATS, CAT_ORDER, CatKey, COURSES, Course, DEPT_LABEL, Dept, Grade, PATHWAYS, PATHWAY_ORDER, PERFORMING_VARIANTS, PRIORITIES, PathwayId, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import {
-  ImportedPlan, OutsideState, Plan, PlanKind, Profile, Slot, analyze, applyEdits, buildImported, buildPlan, courseOf, encodeCustom, gradeStats, nextAddedId, optionsFor, priorCourseIds, prereqMet, resolved,
+  ImportedPlan, OutsideState, Plan, PlanKind, Profile, Slot, analyze, applyEdits, buildImported, buildPlan, courseOf, encodeCustom, gradeStats, nextAddedId, optionsFor, planForWorkload, priorCourseIds, prereqMet, resolved,
   sumCredits, topPathways,
 } from "@/lib/planner";
 import PrintModal from "./PrintModal";
@@ -34,8 +34,8 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
     rigor: applyEdits(buildPlan("rigor", profile, active), overrides),
     mine: applyEdits(buildImported(imported ?? {}, active), overrides),
   }), [profile, active, overrides, imported]);
-  const [view, setView] = useState<View>(imported ? "mine" : "basic");
-  useEffect(() => { if (!imported && view === "mine") setView("basic"); }, [imported, view]);
+  const [view, setView] = useState<View>(imported ? "mine" : planForWorkload(profile.workload));
+  useEffect(() => { if (!imported && view === "mine") setView(planForWorkload(profile.workload)); }, [imported, view, profile.workload]);
   const [selected, setSelected] = useState<{ kind: PlanKind; slotId: string } | null>(null);
   const [printing, setPrinting] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -84,6 +84,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
   };
 
   const kinds: PlanKind[] = view === "compare" ? ["basic", "balanced", "rigor"] : [view];
+  const current: PlanKind = view === "compare" ? planForWorkload(profile.workload) : view; // what popups open on
   const selPlan = selected ? plans[selected.kind] : null;
   const selSlot = selPlan?.slots.find((s) => s.id === selected?.slotId) ?? null;
 
@@ -137,7 +138,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
           {view === "mine"
             ? "The classes from your upload. Click any course to swap, remove or add classes, then check the ledger and ask the advisor for a review."
             : view === "rigor"
-            ? `The most challenging path: up to 3–5 Honors/AP classes a year, like Honors Chemistry, AP Calculus and AP sciences${profile.workload !== "light" ? ", plus a 7th class in grades 10–12" : ""}. Check the fit with your counselor.`
+            ? `The most challenging path. There is no Honors limit, so it puts the classes that matter most for your pathway first, like AP Calculus and AP sciences${profile.workload !== "light" ? ", plus a 7th class in grades 10–12" : ""}. The course catalog recommends at most 2–3 APs a year.`
             : view === "balanced"
               ? "A strong middle path: 3–4 Honors/AP classes a year in your strongest subjects, on a standard 6-class schedule."
               : view === "basic"
@@ -164,6 +165,7 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
             : kinds.map((k) => (
               <PlanGrid key={k} plan={plans[k]} overrides={overrides} profile={profile} focus={focus} onSelect={(id) => setSelected({ kind: k, slotId: id })} selectedId={selected?.kind === k ? selected.slotId : null} onAdd={(g) => addClass(k, g)} onRestore={() => restore(k)} removedCount={Object.keys(overrides).filter((x) => x.startsWith(`${k}:-`)).length} />
             ))}
+          <PriorityPanel active={active} />
           <OutsidePanel profile={profile} outside={outside} setOutside={setOutside} />
           <InsightsPanel profile={profile} />
           <ClubTeaser active={active} goTo={goTo} />
@@ -180,10 +182,10 @@ export default function PlanView({ profile, overrides, setOverrides, pathway, se
             onRemove={() => removeSlot(selPlan.kind, selSlot.id)} onEveryYear={(v) => everyYear(selPlan.kind, v)} />
         )}
       </AnimatePresence>
-      {changes && <ChangesModal plans={plans} overrides={overrides} profile={profile} pathway={active} onClose={() => setChanges(false)} />}
-      {gpa && <GpaModal plans={plans} overrides={overrides} onClose={() => setGpa(false)} />}
-      {sharing && <ShareModal plans={plans} overrides={overrides} profile={profile} onClose={() => setSharing(false)} />}
-      {printing && <PrintModal plans={plans} overrides={overrides} profile={profile} onClose={() => setPrinting(false)} />}
+      {changes && <ChangesModal plans={plans} overrides={overrides} profile={profile} pathway={active} initial={view === "compare" || view === "mine" ? planForWorkload(profile.workload) : view} onClose={() => setChanges(false)} />}
+      {gpa && <GpaModal plans={plans} overrides={overrides} initial={current} onClose={() => setGpa(false)} />}
+      {sharing && <ShareModal plans={plans} overrides={overrides} profile={profile} initial={current} onClose={() => setSharing(false)} />}
+      {printing && <PrintModal plans={plans} overrides={overrides} profile={profile} initial={current} onClose={() => setPrinting(false)} />}
     </div>
   );
 }
@@ -207,11 +209,14 @@ function PlanGrid({ plan, overrides, profile, onSelect, selectedId, focus, onAdd
                     <div><span className="text-ink">{st.credits}</span> cr · {st.periods} cls</div>
                     <div className={st.over ? "font-semibold text-warn" : ""}>
                       {st.over && <AlertTriangle size={11} className="mr-1 inline -translate-y-px" aria-hidden />}
-                      {st.weighted}/{st.cap} H·AP
+                      {st.cap === null ? st.weighted : `${st.weighted}/${st.cap}`} H·AP
                     </div>
                   </div>
                 </div>
                 {st.over && <p role="alert" className="mb-2 rounded-md bg-[#F7E5DF] px-2 py-1.5 text-[11.5px] leading-snug text-warn">That's more Honors/AP than this option is built around ({st.cap}). MHHS suggests about {SCHEDULE_RULES.maxWeightedPerYear} a year as a typical load.</p>}
+                {st.manyAPs && <p role="status" className="mb-2 rounded-md bg-goldsoft px-2 py-1.5 text-[11.5px] leading-snug text-ink">{st.aps} APs this year. The course catalog recommends at most 2–3.</p>}
+                {st.hardPair && <p role="status" className="mb-2 rounded-md bg-goldsoft px-2 py-1.5 text-[11.5px] leading-snug text-ink">AP Chemistry and AP Physics C in one year is a very heavy mix. Try splitting them up.</p>}
+                {st.short > 0 && rows.some((r) => r.slot.grade === g) && <p role="alert" className="mb-2 rounded-md bg-[#F7E5DF] px-2 py-1.5 text-[11.5px] leading-snug text-warn">Only {st.periods} {st.periods === 1 ? "class" : "classes"} at school. MHHS requires 6, so add {st.short} more{st.outsideDay > 0 ? ", or ask your counselor if Delta can count this year" : ""}.</p>}
                 <div className="space-y-2">
                   {rows.filter((r) => r.slot.grade === g).map(({ slot, course }) => (
                     <SlotCard key={slot.id} slot={slot} course={course} kind={plan.kind} dim={!!focus && catOf(slot.cat === "pathway", course.dept) !== focus}
@@ -338,6 +343,7 @@ function Ledger({ plan, overrides, title }: { plan: Plan; overrides: Record<stri
         ))}
       </ul>
       {a.outside && <p className="mt-3 rounded-md bg-goldsoft px-2.5 py-2 text-[11.5px] leading-snug text-ink">World language credit assumed from <b>{a.outside.language}</b> studied outside school. Confirm with your counselor how MHHS and UC/CSU will recognize it.</p>}
+      {a.danceWaiver && <p className="mt-3 rounded-md bg-goldsoft px-2.5 py-2 text-[11.5px] leading-snug text-ink">Dance only covers your second PE year if you pass the FITNESSGRAM test and get a PE waiver approved first. See your counselor.</p>}
       <p className="mt-4 text-[11.5px] leading-relaxed text-slate2">{SCHEDULE_RULES.minGradeWhy} Weighted GPA: an A in Honors/AP = {SCHEDULE_RULES.gpa.weighted.toFixed(1)}; regular = {SCHEDULE_RULES.gpa.regular.toFixed(1)}.</p>
     </div>
   );
@@ -380,6 +386,29 @@ function CompareTable({ plans, overrides }: { plans: Record<PlanKind, Plan>; ove
         })}
       </div>
     </div>
+  );
+}
+
+function PriorityPanel({ active }: { active: PathwayId }) {
+  const p = PRIORITIES[active];
+  if (!p) return null;
+  const Names = ({ ids }: { ids: string[] }) => <>{ids.map((id) => <li key={id} className="flex items-center gap-2 text-[14px]">{COURSES[id].name}<WeightTag w={COURSES[id].weight} /></li>)}</>;
+  return (
+    <section aria-labelledby="prio" className="rounded-[14px] border border-line bg-card p-6">
+      <p className="eyebrow">{p.source}</p>
+      <h2 id="prio" className="display mt-2 text-[32px] leading-tight text-navy">Which hard classes matter most?</h2>
+      <p className="mt-2 max-w-[60ch] text-[14px] text-slate2">You don&apos;t need every AP. This is one student&apos;s advice, not a school rule.</p>
+      <div className="mt-5 grid gap-6 sm:grid-cols-3">
+        <div><h3 className="text-[14px] font-semibold text-navy">Take these first</h3><ul className="mt-2 space-y-1.5"><Names ids={p.essential} /></ul></div>
+        {p.depends.length > 0 && <div><h3 className="text-[14px] font-semibold text-navy">Depends on your goal</h3><ul className="mt-2 space-y-2.5">
+          {p.depends.map((d) => <li key={d.when} className="text-[14px]">{d.ids.map((id) => COURSES[id].name).join(", ")}<span className="block text-[12.5px] text-slate2">{d.when}</span></li>)}
+        </ul></div>}
+        {p.nice.length > 0 && <div><h3 className="text-[14px] font-semibold text-navy">Nice to have</h3><ul className="mt-2 space-y-1.5"><Names ids={p.nice} /></ul></div>}
+      </div>
+      <ul className="mt-5 space-y-2 border-t border-line pt-4 text-[14px] leading-relaxed">
+        {p.tips.map((t) => <li key={t} className="flex gap-2"><span aria-hidden className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-gold" />{t}</li>)}
+      </ul>
+    </section>
   );
 }
 

@@ -23,6 +23,7 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
   const [dir, setDir] = useState(1);
   const [other, setOther] = useState(initial?.languageOther ?? "");
   const [bg, setBg] = useState(initial?.background ?? "");
+  const [dancePE, setDancePE] = useState(!!initial?.dancePE);
   const [a, setA] = useState<Answers>(() => {
     const p = initial ?? EMPTY_PROFILE;
     return {
@@ -50,6 +51,7 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
   const finish = () => onComplete({
     subjects: a.subjects, careers: a.careers, math: a.math[0], workload: a.workload[0],
     language: a.language[0], languageOther: other.trim().slice(0, 40), background: bg.trim().slice(0, 1200), creative: a.creative[0], vibe: a.vibe,
+    dancePE: a.creative[0] === "dance" && dancePE,
   });
 
   return (
@@ -128,6 +130,14 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
               );
             })}
           </motion.div>
+          {step.id === "creative" && chosen.includes("dance") && (
+            <label className="mt-6 flex max-w-[620px] cursor-pointer items-start gap-3 rounded-[12px] border border-navy bg-white p-4">
+              <input type="checkbox" checked={dancePE} onChange={(e) => setDancePE(e.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-navy" />
+              <span className="text-[16px] font-semibold text-navy">Use dance for my second year of PE too
+                <span className="mt-1 block text-[13.5px] font-normal leading-snug text-slate2">One class covers both, so you get room for another class. You need to pass the FITNESSGRAM test and get a PE waiver approved by your counselor first.</span>
+              </span>
+            </label>
+          )}
         </motion.div>
       </AnimatePresence>
 

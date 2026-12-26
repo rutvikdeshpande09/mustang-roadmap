@@ -21,5 +21,14 @@ Click **What I changed** to see how your edited plan differs from the one the qu
 ## New: totals-only usage page for the site owner
 A private page shows how many times features were used (for example, how often each plan is exported or shared). It stores only counts per day: nothing that could point to one student.
 
+## New: changes from student feedback
+An MHHS senior tried the site and told us what would have helped them as a freshman. We checked the school rules below against the 2026–27 Course Catalog.
+- **Your quiz answer opens the matching plan.** "Chill" opens Essentials, "A few hard classes" opens Balanced and "Challenge me" opens High-Rigor.
+- **No Honors/AP limit on "Challenge me."** It puts the classes that matter most for your pathway first, and suggests no more than 3 APs a year because the catalog recommends a maximum of 2–3.
+- **Which hard classes matter most?** The Engineering and Biomedical pathways now show what to take first, what depends on your goal, and what to avoid taking together. This is student advice, not a school rule.
+- **Pre-Calculus is optional after Math 3 Honors.** High-Rigor now goes straight to AP Calculus AB, as the catalog allows.
+- **Dance can count for your second year of PE.** Tick the box in the quiz. You need to pass the FITNESSGRAM test and get a PE waiver approved first.
+- **A warning when a year has fewer than 6 classes at school,** for example after you add Delta College classes.
+
 ## Small improvements
 Press Esc to close any popup, buttons give feedback when pressed, and the site now sends extra browser safety headers.
