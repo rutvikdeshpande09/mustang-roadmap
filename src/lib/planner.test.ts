@@ -75,6 +75,22 @@ describe("student feedback", () => {
     const other = buildPlan("balanced", prof, "business");
     expect(optionsFor(other.slots.find((s) => s.id === english(11).id)!, other, {}, prof).map((c) => c.id)).toContain("tbc1");
   });
+  it("Marketing and Entrepreneurship follow the catalog, and every business plan meets its prerequisites", () => {
+    expect(COURSES.mkt).toMatchObject({ grades: [10, 11, 12], prereq: ["introbiz"] });
+    expect(COURSES.entre).toMatchObject({ grades: [11, 12], prereq: ["mkt"] });
+    for (const workload of ["light", "steady", "heavy"] as const) for (const kind of ["basic", "balanced", "rigor"] as const) {
+      const prof = profile({ workload });
+      const base = buildPlan(kind, prof, "business");
+      for (const { slot, course } of resolved(base, {})) if (course.pathway === "business") {
+        expect(course.grades, `${kind} ${course.id}`).toContain(slot.grade);
+        expect(prereqMet(course, priorCourseIds(base, {}, slot.grade, prof)), `${kind} ${course.id}`).toBe(true);
+      }
+    }
+    // Essentials has no Marketing, so swapping to Entrepreneurship there warns about the prerequisite; Balanced has it
+    const met = (kind: GenKind) => prereqMet(COURSES.entre, priorCourseIds(buildPlan(kind, profile(), "business"), {}, 12, profile()));
+    expect(met("basic")).toBe(false);
+    expect(met("balanced")).toBe(true);
+  });
   it("only lists real courses as priorities", () => {
     for (const p of Object.values(PRIORITIES)) for (const id of [...p.essential, ...p.nice, ...p.depends.flatMap((d) => d.ids)]) expect(COURSES[id], id).toBeTruthy();
   });
