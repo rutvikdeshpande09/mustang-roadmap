@@ -329,7 +329,11 @@ export function optionsFor(slot: Slot, plan: Plan, overrides: Record<string, str
   const fits = (c: Course) => c.grades.includes(g);
   const pathway = PATHWAYS[plan.pathway];
   switch (slot.cat) {
-    case "english": return all.filter((c) => c.dept === "english" && fits(c));
+    case "english": {
+      // Tech Business Communications counts as English; don't offer it again if another slot already has it
+      const elsewhere = new Set(resolved(plan, overrides).filter((x) => x.slot.id !== slot.id).map((x) => x.course.id));
+      return all.filter((c) => c.dept === "english" && fits(c) && !(c.pathway && elsewhere.has(c.id)));
+    }
     case "math": return all.filter((c) => c.dept === "math" && fits(c));
     case "science": return all.filter((c) => c.dept === "science" && fits(c));
     case "history": return all.filter((c) => c.dept === "history" && fits(c) && c.id !== "globalhealth");

@@ -28,6 +28,7 @@ An MHHS senior tried the site and told us what would have helped them as a fresh
 - **Which hard classes matter most?** The Engineering and Biomedical pathways now show what to take first, what depends on your goal, and what to avoid taking together. This is student advice, not a school rule.
 - **Pre-Calculus is optional after Math 3 Honors.** High-Rigor now goes straight to AP Calculus AB, as the catalog allows.
 - **Dance can count for your second year of PE.** Tick the box in the quiz. You need to pass the FITNESSGRAM test and get a PE waiver approved first.
+- **Tech Business Communications 1 and 2 count as English.** They can take the place of English 11 and English 12, so you can swap them in or make room for another class. You need Intermediate Business first.
 - **A warning when a year has fewer than 6 classes at school,** for example after you add Delta College classes.
 
 ## Small improvements

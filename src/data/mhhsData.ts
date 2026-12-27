@@ -292,9 +292,9 @@ const cte: Course[] = [
   mk("introbiz", "Introduction to Business", "elective", ALLG, "Entrepreneurship, marketing and personal finance basics.", { num: "700", pathway: "business", tier: "Introductory" }),
   mk("sbe", "School Based Enterprise", "elective", [10, 11, 12], "Run a real student-operated business.", { num: "705", pathway: "business", tier: "Concentrator", pre: ["introbiz"], preText: "Introduction to Business" }),
   mk("intbiz", "Intermediate Business Honors", "elective", [10, 11, 12], "Deeper business strategy, finance and operations.", { num: "708", w: "honors", uc: false, pathway: "business", tier: "Concentrator", pre: ["introbiz"], preText: "Introduction to Business" }),
-  mk("tbc1", "Tech Business Communications 1 Honors", "elective", [11, 12], "Professional writing, presentations and business technology. Counts as English (area B).", { num: "709", w: "honors", uc: true, ag: { b: 10 }, pathway: "business", tier: "Concentrator", pre: ["sbe", "intbiz"], preText: "School Based Enterprise or Intermediate Business" }),
+  mk("tbc1", "Tech Business Communications 1 Honors", "english", [11, 12], "Professional writing, presentations and business technology. Counts as English, not just an elective.", { num: "709", w: "honors", uc: true, pathway: "business", tier: "Concentrator", pre: ["intbiz"], preText: "Intermediate Business Honors", note: "Can take the place of English 11 (2026–27 Course Catalog). If you have both, you can remove English 11 to make room for another class. Check with your counselor first." }),
   mk("mkt", "Marketing Honors", "elective", [11, 12], "Branding, advertising and consumer behavior.", { num: "707", w: "honors", uc: true, pathway: "business", tier: "Concentrator", pre: ["sbe", "intbiz"], preText: "School Based Enterprise or Intermediate Business" }),
-  mk("tbc2", "Tech Business Communications 2 Honors", "elective", [12], "Capstone: portfolio, certifications and a client project. Counts as English (area B).", { num: "714", w: "honors", uc: true, ag: { b: 10 }, pathway: "business", tier: "Capstone", pre: ["tbc1"], preText: "Tech Business Communications 1" }),
+  mk("tbc2", "Tech Business Communications 2 Honors", "english", [12], "Capstone: portfolio, certifications and a client project. Counts as English, not just an elective.", { num: "714", w: "honors", uc: true, pathway: "business", tier: "Capstone", pre: ["tbc1"], preText: "Tech Business Communications 1", note: "Can take the place of English 12 (2026–27 Course Catalog). If you have both, you can remove English 12 to make room for another class. Check with your counselor first." }),
   mk("entre", "Entrepreneurship Honors", "elective", [12], "Capstone: build and pitch a venture.", { num: "706", w: "honors", uc: true, pathway: "business", tier: "Capstone", pre: ["mkt", "tbc1", "sbe", "intbiz"], preText: "A prior business course" }),
 
   // Culinary
@@ -396,7 +396,7 @@ export const PATHWAYS: Record<PathwayId, Pathway> = {
     id: "business", name: "Business", cte: true, lean: "mixed", vapa: false,
     tagline: "Run a school enterprise, then communicate like a professional.",
     careers: ["Entrepreneur", "Marketing manager", "Financial analyst", "Operations manager"],
-    seq: [step(9, "Introductory", "introbiz"), step(10, "Concentrator", "sbe", "intbiz"), step(11, "Concentrator", "tbc1", "mkt"), step(12, "Capstone", "tbc2", "entre")],
+    seq: [step(9, "Introductory", "introbiz"), step(10, "Concentrator", "intbiz", "sbe"), step(11, "Concentrator", "tbc1", "mkt"), step(12, "Capstone", "tbc2", "entre")],
   },
   culinary: {
     id: "culinary", name: "Culinary Arts", cte: true, lean: "mixed", vapa: false,

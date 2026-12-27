@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COURSES, Grade, PATHWAY_ORDER, PRIORITIES, SCHEDULE_RULES } from "@/data/mhhsData";
-import { EMPTY_PROFILE, GenKind, Plan, Profile, analyze, buildPlan, effectiveOverrides, gradeStats, planForWorkload, prereqMet, priorCourseIds, resolved } from "./planner";
+import { EMPTY_PROFILE, GenKind, Plan, Profile, analyze, applyEdits, buildPlan, effectiveOverrides, gradeStats, optionsFor, planForWorkload, prereqMet, priorCourseIds, resolved } from "./planner";
 
 const GRADES: Grade[] = [9, 10, 11, 12];
 const profile = (p: Partial<Profile> = {}): Profile => ({ ...EMPTY_PROFILE, ...p });
@@ -57,6 +57,23 @@ describe("student feedback", () => {
     const prof = profile({ workload: "light" });
     const o = effectiveOverrides(prof, "engineering", null, {}, { ids: ["d_ush", "d_eng11"], grades: {}, extras: [] });
     expect(gradeStats(buildPlan("balanced", prof, "engineering"), o, 11)).toMatchObject({ periods: 4, short: 2, outsideDay: 2 });
+  });
+  it("Tech Business Communications 1 and 2 can replace English 11 and 12", () => {
+    const prof = profile({ workload: "light" });
+    const base = buildPlan("basic", prof, "business");
+    const got = base.slots.map((s) => s.courseId);
+    expect(got).toEqual(expect.arrayContaining(["intbiz", "tbc1", "tbc2"]));
+    for (const { slot, course } of resolved(base, {})) if (course.pathway === "business") expect(prereqMet(course, priorCourseIds(base, {}, slot.grade, prof)), course.id).toBe(true);
+    const english = (g: Grade) => base.slots.find((s) => s.grade === g && s.cat === "english")!;
+    // removing both English classes still meets English for graduation and UC/CSU area B
+    const o = { [`basic:-${english(11).id}`]: "removed", [`basic:-${english(12).id}`]: "removed" };
+    const a = analyze(applyEdits(base, o), o);
+    expect(a.grad.find((r) => r.id === "english")).toMatchObject({ have: 40, met: true });
+    expect(a.ag.find((r) => r.id === "b")!.years).toBe(4);
+    // offered as an English swap, unless it is already in the plan
+    expect(optionsFor(english(11), base, {}, prof).map((c) => c.id)).not.toContain("tbc1");
+    const other = buildPlan("balanced", prof, "business");
+    expect(optionsFor(other.slots.find((s) => s.id === english(11).id)!, other, {}, prof).map((c) => c.id)).toContain("tbc1");
   });
   it("only lists real courses as priorities", () => {
     for (const p of Object.values(PRIORITIES)) for (const id of [...p.essential, ...p.nice, ...p.depends.flatMap((d) => d.ids)]) expect(COURSES[id], id).toBeTruthy();
