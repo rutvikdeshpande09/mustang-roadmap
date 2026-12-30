@@ -9,8 +9,7 @@ const lower = (list: Need[]) => list.map((n) => `${n.label.replace(/^[A-G] · /,
 export function verdict(base: Fit, now: Fit, yearsLeft: number, history: History): { ok: boolean; unsure?: boolean; title: string; body: string } {
   const when = yearsLeft === 0 ? "with this year's classes" : "in the time you have left";
   const missing = (f: Fit, l: Need[]) => [lower(l), ...f.ask.filter(() => !l.length).map((m) => m.name)].filter(Boolean).join(", ");
-  const held = base.ask.filter((m) => m.held).map((m) => `${m.name} in ${m.when}th grade`).join(", ");
-  const hold = held ? ` We held a spot for ${held}: confirm it with your counselor.` : "";
+  const hold = base.held.length ? ` We held a spot for ${base.held.join(" and ")}: confirm ${base.held.length > 1 ? "them" : "it"} with your counselor.` : "";
   // Classes that haven't been entered yet could cover this much, so don't call it a gap until they're in
   const entered = unfinishedYear(history)?.entered ?? 0;
   const spare = entered ? FULL_YEAR - entered : 0;

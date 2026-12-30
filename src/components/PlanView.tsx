@@ -520,7 +520,7 @@ function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose
         </div>
 
         <div className="flex-1 space-y-7 overflow-y-auto p-5">
-          {held && <p className="rounded-[10px] bg-[#F7E5DF] p-3.5 text-[14px] leading-relaxed text-ink">You need this class, but our course list doesn&rsquo;t offer it in {slot.grade}th grade. We held the spot so it isn&rsquo;t forgotten. Ask your counselor if and how you can make it up. Its credits aren&rsquo;t counted yet.</p>}
+          {held && <p className="rounded-[10px] bg-[#F7E5DF] p-3.5 text-[14px] leading-relaxed text-ink">You need this class, but our course list doesn&rsquo;t offer it in {slot.grade}th grade. We held the spot so it isn&rsquo;t forgotten. Ask your counselor if and how you can {slot.label === "Retake" ? "make it up" : "fit it in"}. Its credits aren&rsquo;t counted yet.</p>}
           <p className="text-[15px] leading-relaxed text-ink">{course.desc}</p>
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-line bg-line text-[12.5px]">
             {[

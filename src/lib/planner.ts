@@ -280,7 +280,9 @@ export function resolved(plan: Plan, overrides: Record<string, string>): { slot:
   });
 }
 /** Class name for the student's own screen and printout. Never use it for anything shared: the label gives a result away. */
-export const classLabel = (slot: Slot, course: Course) => (slot.result === "hold" ? `${course.name} retake: confirm with your counselor` : course.name);
+export const classLabel = (slot: Slot, course: Course) => (slot.result === "hold" ? `${course.name}${slot.label === "Retake" ? " retake" : ""}: confirm with your counselor` : course.name);
+/** The same for anything that leaves the browser: it says to check the class, never why. */
+export const publicLabel = (slot: Slot, course: Course) => (slot.result === "hold" ? `${course.name}: confirm with counselor` : course.name);
 
 /**
  * The classes that earn something. A class that wasn't passed earns nothing, a D earns credits but no A–G,
@@ -440,7 +442,7 @@ export function planAsText(plan: Plan, overrides: Record<string, string>, name: 
     lines.push(`Grade ${g}`);
     resolved(plan, overrides).filter((x) => x.slot.grade === g).forEach((x, i) => {
       const w = x.course.weight === "ap" ? " (AP)" : x.course.weight === "honors" ? " (Honors)" : "";
-      lines.push(`  ${i + 1}. ${x.course.name}${w}`);
+      lines.push(`  ${i + 1}. ${publicLabel(x.slot, x.course)}${x.slot.result === "hold" ? " (0 credits)" : w}`);
     });
     lines.push("");
   }

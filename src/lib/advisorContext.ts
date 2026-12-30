@@ -1,6 +1,9 @@
 import { COURSES, GRAD_REQS, PATHWAYS, SCHEDULE_RULES, PathwayId } from "@/data/mhhsData";
-import { ImportedPlan, OutsideState, Profile, applyEdits, resolved, topPathways, analyze } from "./planner";
+import { ImportedPlan, Plan, OutsideState, Profile, applyEdits, publicLabel, resolved, topPathways, analyze } from "./planner";
 import { History, importedFor, planFor, publicPlan } from "./history";
+
+const classNames = (plan: Plan, g: number) => resolved(plan, {}).filter((r) => r.slot.grade === g)
+  .map((r) => publicLabel(r.slot, r.course) + (r.slot.result === "hold" ? " (0 credits)" : r.course.weight === "ap" ? " (AP)" : r.course.weight === "honors" ? " (H)" : ""));
 
 /** Compact, anonymous summary of the student's answers and plans, sent with advisor questions. Class results are removed: see publicPlan. */
 export function buildContext(profile: Profile | null, overrides: Record<string, string>, pathway: PathwayId | null, imported: ImportedPlan | null = null, outside: OutsideState | null = null, history: History | null = null): string {
@@ -16,7 +19,7 @@ export function buildContext(profile: Profile | null, overrides: Record<string, 
     const a = analyze(plan, {});
     lines.push(`\n${kind === "basic" ? "Option A Essentials (about 2 Honors/AP a year)" : kind === "balanced" ? "Option B Balanced (3-4 Honors/AP a year)" : "Option C High-Rigor (no Honors limit, pathway-essential classes first, at most 3 APs suggested a year, 7th class unless workload is light)"} plan (${a.total} credits; graduation ${a.gradOK ? "met" : "NOT met"}; A-G ${a.agOK ? "met" : "gap"}):`);
     for (const g of [9, 10, 11, 12]) {
-      const names = resolved(plan, {}).filter((r) => r.slot.grade === g).map((r) => r.course.name + (r.course.weight === "ap" ? " (AP)" : r.course.weight === "honors" ? " (H)" : ""));
+      const names = classNames(plan, g);
       lines.push(`  Grade ${g}: ${names.join("; ")}`);
     }
   }
@@ -28,10 +31,12 @@ export function buildContext(profile: Profile | null, overrides: Record<string, 
     const a = analyze(plan, {});
     lines.push(`\nThe student's OWN plan (uploaded from a screenshot and edited; ${a.total} credits; graduation ${a.gradOK ? "met" : "NOT met"}; A-G ${a.agOK ? "met" : "gap"}). Review this one when asked to review "my plan":`);
     for (const g of [9, 10, 11, 12]) {
-      const names = resolved(plan, {}).filter((r) => r.slot.grade === g).map((r) => r.course.name + (r.course.weight === "ap" ? " (AP)" : r.course.weight === "honors" ? " (H)" : ""));
+      const names = classNames(plan, g);
       lines.push(`  Grade ${g}: ${names.join("; ") || "(none)"}`);
     }
   }
+  // Near the top, so a long context can't cut it off
+  if (lines.some((l) => l.includes(": confirm with counselor"))) lines.splice(2, 0, 'Classes marked "confirm with counselor" count for 0 credits. Our course list doesn\'t offer them that year, so never say the student can take them then. Send them to their counselor.');
   return lines.join("\n");
 }
 

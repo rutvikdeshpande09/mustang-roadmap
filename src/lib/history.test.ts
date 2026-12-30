@@ -187,6 +187,7 @@ describe("results never leave the browser", () => {
 describe("a required class our list doesn't offer again", () => {
   const held = (h: History, k: GenKind, path = "business") => left(h, k, path).slots.filter((s) => s.result === "hold");
   const noMath: History = { grade: 11, rows: [...y(9, "eng9 math1 bio globalhealth pe1 introbiz"), ...y(10, "eng10 math2:F chem wh pe2 intbiz"), ...y(11, "eng11 physics ush mkt spanish1 psych", "now")] };
+  const noMath1: History = { grade: 10, rows: [...y(9, "eng9 math1:F bio globalhealth pe1 introbiz"), ...y(10, "eng10 chem wh pe2 intbiz spanish1", "now")] };
   const noEng9: History = { grade: 10, rows: y(9, "eng9:F math1 bio globalhealth pe1 ied") };
   it("11th grader who didn't pass Math 2 and has no math this year: holds a spot in 12th", () => {
     for (const k of KINDS) {
@@ -225,9 +226,41 @@ describe("a required class our list doesn't offer again", () => {
     expect(analyze(p, o).total).toBe(analyze(p, {}).total + 10);
     expect(makeUps(noMath, p, o)[0]).toMatchObject({ how: "ask" });
   });
-  it("never shares the retake label", () => {
-    const p = me({ grade: 11 }), plan = planFor("balanced", p, "business", noMath);
-    for (const text of [JSON.stringify(shareSnapshot(plan, {}, p, "x")), buildContext(p, {}, "business", null, null, noMath), planAsText(publicPlan(plan, {}), {}, "")]) expect(text).not.toMatch(/retake|confirm with|hold/i);
+  it("shares a held class as \"confirm with counselor\" with 0 credits, and never says why", () => {
+    const p = me({ grade: 11 });
+    for (const [h, when] of [[noMath, [12]], [noMath1, [11, 12]]] as [History, number[]][]) {
+      const prof = me({ grade: h.grade });
+      for (const k of KINDS) {
+        const plan = planFor(k, prof, "business", h), snap = shareSnapshot(plan, {}, prof, "x");
+        const marked = snap.rows.filter((r) => /: confirm with counselor$/.test(r.n));
+        expect(marked.map((r) => [r.g, r.c, r.w]), k).toEqual(when.map((g) => [g, 0, "regular"]));
+        expect(snap.rows.filter((r) => /^Math [12]/.test(r.n)), k).toHaveLength(h === noMath ? 2 : marked.length); // no plain copy of a held class
+        const ctx = buildContext(prof, {}, "business", null, null, h), text = planAsText(publicPlan(plan, {}), {}, "");
+        for (const t of [ctx, text]) expect(t, k).toContain("Math 2: confirm with counselor (0 credits)");
+        for (const t of [JSON.stringify(snap), ctx, text]) { expect(t, k).not.toMatch(/retake|not passed|failed|"result"|\bD:|hold/i); }
+      }
+    }
+    expect(buildContext(p, {}, "business", null, null, noMath)).toContain("count for 0 credits");
+    expect(buildContext(p, {}, "engineering", null, null, tenth)).not.toContain("confirm with counselor");
+  });
+  it("holds Math 2 as well when a held Math 1 pushes it past the last year our list offers it", () => {
+    for (const k of KINDS) {
+      const p = left(noMath1, k, "business"), s = held(noMath1, k);
+      expect(s.map((x) => [x.grade, classLabel(x, COURSES[x.courseId])]), k).toEqual([[11, "Math 1 retake: confirm with your counselor"], [12, "Math 2: confirm with your counselor"]]);
+      expect(analyze(p, {}).grad.find((r) => r.id === "math"), k).toMatchObject({ have: 0, met: false });
+      expect(p.slots.filter((x) => x.grade === 12 && ["english", "history"].includes(x.cat)), k).toHaveLength(2);
+      expect(p.slots.filter((x) => x.grade === 12).length, k).toBeLessThanOrEqual(7);
+      const v = verdict(fitOf(noMath1, p), fitOf(noMath1, p), 2, noMath1);
+      expect(v.body).toContain("Math 1 in 11th grade and Math 2 in 12th grade"); expect(v.body).toMatch(/counselor/);
+    }
+  });
+  it("plans Math 2 normally when a later year still offers it", () => {
+    const h: History = { grade: 10, rows: y(9, "eng9 math1:F bio globalhealth pe1 introbiz") };
+    for (const k of KINDS) { expect(held(h, k).map((s) => s.courseId), k).toEqual(["math1"]); const m = left(h, k, "business").slots.find((s) => s.courseId === "math2"); expect([m?.grade, m?.result], k).toEqual([11, undefined]); }
+  });
+  it("keeps science going after a held Biology", () => {
+    const h: History = { grade: 10, rows: y(9, "eng9 math1 bio:F globalhealth pe1 introbiz") };
+    for (const k of KINDS) { const p = left(h, k, "business"); expect(held(h, k).map((s) => s.courseId), k).toEqual(["bio"]); expect(p.slots.find((s) => s.courseId === "chem")?.grade, k).toBeGreaterThan(10); expect(fitOf(h, p).gradOK, k).toBe(false); }
   });
 });
 
