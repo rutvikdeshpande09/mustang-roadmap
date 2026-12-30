@@ -6,7 +6,7 @@ import AnimatedNumber from "./AnimatedNumber";
 import { useModal } from "@/lib/useModal";
 import { PathwayId } from "@/data/mhhsData";
 import { History, planFor } from "@/lib/history";
-import { GenKind, Plan, Profile, courseOf, resolved, sumCredits } from "@/lib/planner";
+import { GenKind, Plan, Profile, classLabel, courseOf, resolved, sumCredits } from "@/lib/planner";
 
 const LABEL: Record<GenKind, string> = { basic: "Essentials", balanced: "Balanced", rigor: "High-Rigor" };
 const GRADES = [9, 10, 11, 12] as const;
@@ -20,15 +20,15 @@ export default function ChangesModal({ plans, overrides, profile, pathway, histo
     const base = planFor(which, profile, pathway, history);
     const changes: Change[] = [];
     for (const s of base.slots) {
-      if (`${which}:-${s.id}` in overrides) { changes.push({ grade: s.grade, kind: "remove", from: courseOf(s.courseId).name }); continue; }
+      if (`${which}:-${s.id}` in overrides) { changes.push({ grade: s.grade, kind: "remove", from: classLabel(s, courseOf(s.courseId)) }); continue; }
       const o = overrides[`${which}:${s.id}`];
-      if (o && o !== s.courseId) changes.push({ grade: s.grade, kind: "swap", from: courseOf(s.courseId).name, to: courseOf(o).name });
+      if (o && o !== s.courseId) changes.push({ grade: s.grade, kind: "swap", from: classLabel(s, courseOf(s.courseId)), to: courseOf(o).name });
     }
     for (const [k, v] of Object.entries(overrides)) {
       if (k.startsWith(`${which}:+`) && parseInt(k.slice(which.length + 2), 10) > (base.lockedThrough ?? 0)) changes.push({ grade: parseInt(k.slice(which.length + 2), 10), kind: "add", to: courseOf(v).name });
     }
-    const tally = (rows: { course: ReturnType<typeof courseOf> }[]) => ({
-      classes: rows.length, credits: rows.reduce((a, r) => a + sumCredits(r.course), 0), weighted: rows.filter((r) => r.course.weight !== "regular").length,
+    const tally = (rows: ReturnType<typeof resolved>) => ({
+      classes: rows.length, credits: rows.reduce((a, r) => a + (r.slot.result === "F" || r.slot.result === "hold" ? 0 : sumCredits(r.course)), 0), weighted: rows.filter((r) => r.course.weight !== "regular").length,
     });
     return { changes, before: tally(resolved(base, {})), after: tally(resolved(plans[which], overrides)) };
   }, [which, plans, overrides, profile, pathway, history]);

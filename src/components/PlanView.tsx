@@ -4,7 +4,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useSpring, useTransfo
 import { AlertTriangle, Check, Circle, ImagePlus, Link2, Lock, Minus, Printer, RotateCcw, Sparkles, X } from "lucide-react";
 import { AG_AREAS, AGArea, CATS, CAT_ORDER, CatKey, COURSES, Course, DEPT_LABEL, Dept, Grade, PATHWAYS, PATHWAY_ORDER, PERFORMING_VARIANTS, PRIORITIES, PathwayId, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import {
-  ImportedPlan, OutsideState, Plan, PlanKind, Profile, Slot, Result, analyze, applyEdits, courseOf, encodeCustom, gradeStats, nextAddedId, optionsFor, passedIds, planForWorkload, priorCourseIds, prereqMet, resolved,
+  ImportedPlan, OutsideState, Plan, PlanKind, Profile, Slot, Result, analyze, applyEdits, classLabel, courseOf, encodeCustom, gradeStats, nextAddedId, optionsFor, passedIds, planForWorkload, priorCourseIds, prereqMet, resolved,
   sumCredits, topPathways,
 } from "@/lib/planner";
 import { GenKind } from "@/lib/planner";
@@ -240,9 +240,9 @@ function PlanGrid({ plan, overrides, profile, onSelect, selectedId, focus, onAdd
                 {!locked && st.hardPair && <p role="status" className="mb-2 rounded-md bg-goldsoft px-2 py-1.5 text-[11.5px] leading-snug text-ink">AP Chemistry and AP Physics C in one year is a very heavy mix. Try splitting them up.</p>}
                 {!locked && st.short > 0 && rows.some((r) => r.slot.grade === g) && <p role="alert" className="mb-2 rounded-md bg-[#F7E5DF] px-2 py-1.5 text-[11.5px] leading-snug text-warn">Only {st.periods} {st.periods === 1 ? "class" : "classes"} at school. MHHS requires 6, so add {st.short} more{st.outsideDay > 0 ? ", or ask your counselor if Delta can count this year" : ""}.</p>}
                 <div className="space-y-2">
-                  {rows.filter((r) => r.slot.grade === g).map(({ slot, course }) => slot.result ? <DoneCard key={slot.id} slot={slot} course={course} dim={!!focus && catOf(slot.cat === "pathway", course.dept) !== focus} /> : (
+                  {rows.filter((r) => r.slot.grade === g).map(({ slot, course }) => slot.result && slot.result !== "hold" ? <DoneCard key={slot.id} slot={slot} course={course} dim={!!focus && catOf(slot.cat === "pathway", course.dept) !== focus} /> : (
                     <SlotCard key={slot.id} slot={slot} course={course} kind={plan.kind} dim={!!focus && catOf(slot.cat === "pathway", course.dept) !== focus}
-                      unmet={!prereqMet(course, prior)} selected={selectedId === slot.id} onClick={() => onSelect(slot.id)} />
+                      unmet={slot.result !== "hold" && !prereqMet(course, prior)} selected={selectedId === slot.id} onClick={() => onSelect(slot.id)} />
                   ))}
                 </div>
                 {!locked && <button onClick={() => onAdd(g)} disabled={st.periods >= 7} className="mt-2 w-full rounded-[8px] border border-dashed border-line py-2 text-[12px] font-medium text-slate2 transition-colors hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-40">
@@ -267,7 +267,7 @@ function DoneCard({ slot, course, dim }: { slot: Slot; course: Course; dim: bool
     <div className="relative rounded-[8px] border border-line bg-white py-2 pl-3.5 pr-3" style={{ opacity: dim ? 0.3 : 1 }}>
       <span aria-hidden className="absolute inset-y-0 left-0 w-[5px] rounded-l-[8px]" style={{ background: cat.color, opacity: 0.5 }} />
       <div className="flex items-start justify-between gap-2 text-[13.5px] font-semibold leading-snug text-ink">{course.name}<WeightTag w={course.weight} /></div>
-      <p className={`mt-0.5 text-[12px] ${bad ? "font-semibold text-warn" : "text-slate2"}`}>{RESULT_LABEL[slot.result!]}</p>
+      <p className={`mt-0.5 text-[12px] ${bad ? "font-semibold text-warn" : "text-slate2"}`}>{RESULT_LABEL[slot.result as Result]}</p>
     </div>
   );
 }
@@ -307,7 +307,7 @@ function SlotCard({ slot, course, unmet, selected, onClick, kind, dim }: { slot:
       onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); x.set(((e.clientX - r.left) / r.width - 0.5) * 6); y.set(((e.clientY - r.top) / r.height - 0.5) * 4); }}
       onMouseLeave={() => { x.set(0); y.set(0); }}
       whileTap={{ scale: 0.985 }}
-      onClick={onClick} aria-label={`Grade ${slot.grade} ${slot.label}: ${course.name}. Open details`}
+      onClick={onClick} aria-label={`Grade ${slot.grade} ${slot.label}: ${classLabel(slot, course)}. Open details`}
       className={`group relative block w-full rounded-[8px] border py-2.5 pl-3.5 pr-3 text-left transition-colors hover:border-ink ${selected ? "border-navy ring-1 ring-navy" : "border-line"}`}
     >
       <span role="tooltip" className="no-print pointer-events-none absolute inset-x-0 bottom-full z-40 mb-1.5 hidden rounded-[8px] bg-navy px-3 py-2 text-[12px] font-normal leading-snug text-white shadow-lg group-hover:block group-focus-visible:block">{course.desc}</span>
@@ -324,9 +324,9 @@ function SlotCard({ slot, course, unmet, selected, onClick, kind, dim }: { slot:
       </div>
       {course.source && <span className="mt-1 inline-block rounded-[3px] bg-royal px-1.5 py-[1px] font-mono text-[10px] font-semibold uppercase text-white">{course.source === "dual" ? "Delta · on campus" : "Delta · frees a period"}</span>}
       <motion.div key={course.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}
-        className="mt-1 text-[14px] font-semibold leading-snug text-ink">{course.name}</motion.div>
+        className="mt-1 text-[14px] font-semibold leading-snug text-ink">{classLabel(slot, course)}</motion.div>
       <div className="mt-1.5 flex gap-3 font-mono text-[10.5px] text-slate2">
-        <span>{sumCredits(course)} cr</span>{agKeys && <span>A–G {agKeys}</span>}
+        {slot.result === "hold" ? <span className="text-warn">Credits not counted yet</span> : <span>{sumCredits(course)} cr</span>}{slot.result !== "hold" && agKeys && <span>A–G {agKeys}</span>}
       </div>
     </motion.button>
   );
@@ -410,7 +410,7 @@ function CompareTable({ plans, overrides }: { plans: Record<PlanKind, Plan>; ove
                     return (
                       <li key={slot.id} className="flex items-start gap-2 text-[13px] leading-snug">
                         <span aria-hidden className="mt-[6px] h-2 w-2 shrink-0 rounded-[2px]" style={{ background: CATS[catOf(slot.cat === "pathway", course.dept)].color, opacity: diff ? 1 : 0.45 }} />
-                        <span className={diff ? "font-semibold" : "text-slate2"}>{course.name}</span>
+                        <span className={diff ? "font-semibold" : "text-slate2"}>{classLabel(slot, course)}</span>
                         <WeightTag w={course.weight} />
                       </li>
                     );
@@ -495,6 +495,7 @@ function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose
   const options = optionsFor(slot, plan, overrides, profile);
   const pathway = PATHWAYS[plan.pathway];
   const isPath = slot.cat === "pathway";
+  const held = slot.result === "hold" && course.id === slot.courseId;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -511,16 +512,17 @@ function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose
         <div className="flex items-start justify-between gap-4 border-b border-line p-5">
           <div>
             <p className="eyebrow flex items-center gap-2"><span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: cat.color }} />Grade {slot.grade} · {cat.label}{slot.seventh ? " · 7th class" : ""}</p>
-            <h2 className="display mt-2 text-[34px] leading-[1.05] text-navy">{course.name}</h2>
+            <h2 className="display mt-2 text-[34px] leading-[1.05] text-navy">{held ? classLabel(slot, course) : course.name}</h2>
           </div>
           <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-white hover:border-ink"><X size={16} /></button>
         </div>
 
         <div className="flex-1 space-y-7 overflow-y-auto p-5">
+          {held && <p className="rounded-[10px] bg-[#F7E5DF] p-3.5 text-[14px] leading-relaxed text-ink">You need this class, but our course list doesn&rsquo;t offer it in {slot.grade}th grade. We held the spot so it isn&rsquo;t forgotten. Ask your counselor if and how you can make it up. Its credits aren&rsquo;t counted yet.</p>}
           <p className="text-[15px] leading-relaxed text-ink">{course.desc}</p>
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-line bg-line text-[12.5px]">
             {[
-              ["Credits", `${sumCredits(course)}`],
+              ["Credits", held ? "Not counted yet" : `${sumCredits(course)}`],
               ["Counts toward", Object.keys(course.credits).map((d) => DEPT_LABEL[d as keyof typeof DEPT_LABEL]).join(" + ")],
               ["Max GPA points", course.weight === "regular" ? "4.0" : "5.0 (Honors/AP)"],
               ["A–G area", Object.keys(course.ag).join(", ").toUpperCase() || "—"],

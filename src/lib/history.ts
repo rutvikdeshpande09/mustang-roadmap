@@ -10,7 +10,15 @@ import {
  * (share links, the advisor, accounts) must go through publicRows / publicPlan, never through a raw plan.
  */
 export interface HistoryRow { g: Grade; id: string; r: Result }
-export interface History { grade: Grade; rows: HistoryRow[] }
+export interface History { grade: Grade; rows: HistoryRow[]; /** "I'm only taking this many classes this year", confirmed by the student */ fewer?: number }
+
+export const FULL_YEAR = 6;
+/** This year has fewer than 6 classes entered, and the student hasn't said that's all of them. */
+export function unfinishedYear(h: History): { entered: number; text: string } | null {
+  const entered = h.rows.filter((r) => r.g === h.grade).length;
+  if (entered >= FULL_YEAR || h.fewer === entered) return null;
+  return { entered, text: `You entered ${entered} of ${FULL_YEAR} classes for ${h.grade}th grade. Add the rest for an accurate plan.` };
+}
 
 const GRADES: Grade[] = [9, 10, 11, 12];
 const LANGS = ["spanish", "french", "chinese", "xlang"];
@@ -33,6 +41,13 @@ for (const c of Object.values(COURSES)) if (c.upgrade && c.id !== "physics") REG
 export function classKey(id: string): string {
   const base = DELTA_OPTIONS.find((o) => o.courseId === id)?.replaces?.[0] ?? id;
   return REGULAR[base] ?? base;
+}
+
+/** Classes the requirements depend on one by one, so an unrelated class can't stand in for them. */
+function requiredByName(id: string): boolean {
+  const c = courseOf(id), key = classKey(id);
+  // Biology is the only life science class in our science list, and every other PE class builds on Freshman PE
+  return ["english", "history", "health"].includes(c.dept) || ["math1", "math2", "globalhealth", "bio", "pe1"].includes(key);
 }
 
 /* ─────────── Building the years that are left ─────────── */
@@ -66,7 +81,10 @@ function picker(plan: Plan, g: Grade, kind: GenKind, profile: Profile, h: Histor
   const can = (id: string) => free(id) && prereqMet(COURSES[id], prior);
   const first = (ids: string[]) => ids.find(can) ?? null;
 
+  const heldNow = (id: string) => plan.slots.some((s) => s.result === "hold" && s.grade === g && s.courseId === id);
+  const heldBefore = (id: string) => plan.slots.some((s) => s.result === "hold" && s.grade < g && s.courseId === id);
   const math = (suggested?: string): string | null => {
+    if (heldNow("math1") || heldNow("math2")) return null; // one step of the sequence at a time
     // keep the level buildPlan suggested, unless the student is retaking that class
     const level = (id: string) => (suggested && classKey(suggested) === classKey(id) && steady("math") && can(suggested) ? suggested : id);
     const honors = (id: string) => (kind === "rigor" && steady("math") && can(`${id}h`) ? `${id}h` : level(id));
@@ -102,8 +120,8 @@ function picker(plan: Plan, g: Grade, kind: GenKind, profile: Profile, h: Histor
     const perf = suggested && PERF.exec(suggested);
     return first([...(perf ? [1, 2, 3, 4].map((n) => `${perf[1]}${n}`) : suggested ? [suggested] : []), ...ELECTIVES]);
   };
-  const pe = () => first(["pe2", "pe2lf", "pe2rs", "pe2yg"]);
-  return { free, can, first, steady, math, language, science, pathway, open, pe };
+  const pe = () => first(["pe2", "pe2lf", "pe2rs", "pe2yg"]) ?? (heldBefore("pe1") && free("pe2") ? "pe2" : null);
+  return { free, can, has, first, steady, math, language, science, pathway, open, pe };
 }
 
 /** Lower is better. Graduation gaps always outweigh A–G gaps, which outweigh a class missing its prerequisite. */
@@ -123,10 +141,21 @@ export function buildRemaining(kind: GenKind, profile: Profile, pathway: Pathway
   const base = buildPlan(kind, { ...profile, math: ahead ? "m2" : "m1", language: historyLanguage(h) ?? profile.language }, pathway);
   const plan: Plan = { ...finishedPlan(h, profile, pathway, kind) };
 
+  const kept = new Set(h.rows.filter((r) => r.r !== "F").map((r) => classKey(r.id)));
+  const redo = Array.from(new Set(h.rows.filter((r) => r.r === "F" && requiredByName(r.id)).map((r) => classKey(r.id)))).filter((id) => COURSES[id] && !kept.has(id));
+  const hold = (id: string, g: Grade): Slot => {
+    const d = COURSES[id].dept;
+    return { id: `${g}-retake-${id}`, grade: g, cat: (["english", "math", "science", "history", "pe", "health"].includes(d) ? d : "open") as Slot["cat"], label: "Retake", courseId: id, result: "hold" };
+  };
+
   for (const g of GRADES.filter((x) => x >= start)) {
+    const waiting = (id: string) => redo.includes(id) && !COURSES[id].grades.some((x) => x >= g) && !plan.slots.some((s) => s.courseId === id && s.result !== "F");
     for (const s of base.slots.filter((x) => x.grade === g)) {
       const p = picker(plan, g, kind, profile, h);
       let id: string | null;
+      // Math 1 and Freshman PE come before everything else in their subject, so the retake takes that subject's spot
+      const firstStep = s.cat === "math" && !p.has("math2", "math2h") ? "math1" : s.cat === "pe" ? "pe1" : null;
+      if (firstStep && waiting(firstStep)) { plan.slots.push(hold(firstStep, g)); continue; }
       switch (s.cat) {
         case "math": id = p.math(s.courseId); break;
         case "language": id = p.language(); break;
@@ -141,8 +170,23 @@ export function buildRemaining(kind: GenKind, profile: Profile, pathway: Pathway
       id ??= p.open();
       if (id) plan.slots.push(spare ? { ...s, cat: "open", label: "Open Elective", courseId: id } : { ...s, courseId: id });
     }
+    placeRetakes(g);
   }
   return coverGaps(plan, kind, profile, h, start);
+
+  /** A required class that wasn't passed always gets a spot: the class itself if this year offers it, or a held one if no later year does. */
+  function placeRetakes(g: Grade) {
+    for (const id of redo) {
+      if (plan.slots.some((s) => s.result !== "F" && classKey(s.courseId) === id) || COURSES[id].grades.some((x) => x > g)) continue;
+      if (id === "math2" && plan.slots.some((s) => s.result === "hold" && s.grade === g && s.courseId === "math1") && g < 12) continue; // Math 1 first
+      const here = plan.slots.filter((s) => s.grade === g);
+      const out = (["open", "language", "pathway"] as const).map((cat) => here.filter((s) => s.cat === cat).pop()).find(Boolean);
+      if (!out && here.length >= 7) continue; // no room: try the next year
+      const offered = picker({ ...plan, slots: plan.slots.filter((s) => s !== out) }, g, kind, profile, h).can(id);
+      const slot: Slot = { ...hold(id, g), result: offered ? undefined : "hold", seventh: out ? out.seventh : here.length >= 6 };
+      plan.slots = out ? plan.slots.map((s) => (s === out ? slot : s)) : [...plan.slots, slot];
+    }
+  }
 }
 
 /** Swap electives, or add a 7th class, until requirements are covered or nothing more helps. */
@@ -208,19 +252,20 @@ export function stillNeed(h: History, profile: Profile, pathway: PathwayId): Sti
   return { creditsLeft: Math.max(0, SCHEDULE_RULES.totalCredits - a.total), doneCredits: a.total - nowCredits, nowCredits, yearsLeft: 13 - firstOpen(h), grad: gradLeft(a), ag: agLeft(a) };
 }
 
-export interface MakeUp { id: string; grade: Grade; name: string; how: "done" | "retake" | "covered" | "ask"; when?: Grade; text: string }
+export interface MakeUp { id: string; grade: Grade; name: string; how: "done" | "retake" | "covered" | "ask"; when?: Grade; held?: boolean; text: string }
 /** Every class that wasn't passed, and what happens to it in this plan. */
 export function makeUps(h: History, plan: Plan, overrides: Record<string, string> = {}): MakeUp[] {
   const rows = resolved(plan, overrides), a = analyze(plan, overrides);
   return h.rows.filter((r) => r.r === "F").map((r) => {
     const c = courseOf(r.id), key = classKey(r.id);
     const base = { id: r.id, grade: r.g, name: c.name };
-    const again = rows.filter((x) => x.slot.result !== "F" && classKey(x.course.id) === key).sort((x, y) => x.slot.grade - y.slot.grade)[0];
+    const again = rows.filter((x) => x.slot.result !== "F" && x.slot.result !== "hold" && classKey(x.course.id) === key).sort((x, y) => x.slot.grade - y.slot.grade)[0];
     if (again?.slot.result === "now") return { ...base, how: "retake" as const, when: again.slot.grade, text: "You're retaking it this year." };
     if (again?.slot.result) return { ...base, how: "done" as const, text: "You already made this up." };
     if (again) return { ...base, how: "retake" as const, when: again.slot.grade, text: `Retake it in ${again.slot.grade}th grade. It's in this plan.` };
-    // Classes the school requires by name can't be traded for another one
-    const byName = ["english", "math", "history", "health"].includes(c.dept) || c.id === "globalhealth";
+    const spot = rows.find((x) => x.slot.result === "hold" && x.course.id === key);
+    if (spot) return { ...base, how: "ask" as const, held: true, when: spot.slot.grade, text: `We held a spot in ${spot.slot.grade}th grade, but our course list doesn't offer it that year. Confirm with your counselor. Its credits aren't counted yet.` };
+    const byName = requiredByName(r.id);
     const met = a.gradOK || (a.grad.find((x) => x.id === c.dept)?.met && !["elective", "vapa", "language"].includes(c.dept));
     if (!byName && met) return { ...base, how: "covered" as const, text: "You don't have to repeat it to graduate. Other classes in this plan cover the credits." };
     return { ...base, how: "ask" as const, text: "We can't place this in the years you have left. Ask your counselor how to make it up." };
@@ -231,14 +276,16 @@ export function lostToD(h: History): Course[] {
   return h.rows.filter((r) => r.r === "D" && Object.keys(courseOf(r.id).ag).length > 0 && !h.rows.some((x) => x !== r && (x.r === "C" || x.r === "now") && classKey(x.id) === classKey(r.id))).map((r) => courseOf(r.id));
 }
 
-export interface Fit { gradOK: boolean; agOK: boolean; grad: Need[]; ag: Need[]; ask: MakeUp[] }
+export interface Fit { gradOK: boolean; agOK: boolean; grad: Need[]; ag: Need[]; ask: MakeUp[]; /** credits and A–G years still missing */ short: number; agShort: number }
 /** Does this plan cover everything? Call it on the suggested plan to see what can't fit in the time left. */
 export function fitOf(h: History, plan: Plan, overrides: Record<string, string> = {}): Fit {
   const a = analyze(plan, overrides);
   const ask = makeUps(h, plan, overrides).filter((m) => m.how === "ask");
   const grad = gradLeft(a);
   if (a.total < SCHEDULE_RULES.totalCredits && !grad.length) grad.push({ label: "Total credits", left: `${SCHEDULE_RULES.totalCredits - a.total} credits` });
-  return { gradOK: a.gradOK && !ask.length, agOK: a.agOK, grad, ag: agLeft(a), ask };
+  const short = Math.max(SCHEDULE_RULES.totalCredits - a.total, a.grad.reduce((n, r) => n + Math.max(0, r.need - r.have), 0));
+  const agShort = a.ag.reduce((n, r) => n + Math.max(0, r.required - r.years), 0);
+  return { short, agShort, gradOK: a.gradOK && !ask.length, agOK: a.agOK, grad, ag: agLeft(a), ask };
 }
 export const requirementNote = (id: string) => GRAD_REQS.find((r) => r.id === id)?.grad ?? "";
 

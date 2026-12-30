@@ -6,9 +6,9 @@ import { Copy, Printer, X } from "lucide-react";
 import Logo from "./Logo";
 import { CATS, Grade, PATHWAYS, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import { bump } from "@/lib/usage";
-import { History, fitOf, makeUps, mathStart, publicPlan, stillNeed } from "@/lib/history";
+import { History, fitOf, makeUps, mathStart, publicPlan, stillNeed, unfinishedYear } from "@/lib/history";
 import { verdict } from "./StillNeed";
-import { Plan, PlanKind, Profile, analyze, gradeStats, planAsText, resolved, sumCredits } from "@/lib/planner";
+import { Plan, PlanKind, Profile, analyze, classLabel, gradeStats, planAsText, resolved, sumCredits } from "@/lib/planner";
 
 const GRADES: Grade[] = [9, 10, 11, 12];
 const LABEL: Record<PlanKind, string> = { basic: "Option A — Essentials / Standard A–G", balanced: "Option B — Balanced", rigor: "Option C — High-Rigor", mine: "My plan" };
@@ -63,13 +63,13 @@ export default function PrintModal({ plans, bases, history, overrides, profile, 
             const a = analyze(plans[k], overrides);
             const rows = resolved(plans[k], overrides);
             const need = history && stillNeed(history, profile, plans[k].pathway);
-            const says = history && need && verdict(fitOf(history, bases[k]), fitOf(history, plans[k], overrides), need.yearsLeft);
+            const says = history && need && verdict(fitOf(history, bases[k]), fitOf(history, plans[k], overrides), need.yearsLeft, history);
             const ask = history ? makeUps(history, plans[k], overrides).filter((m) => m.how === "ask" || m.how === "retake") : [];
             return (
               <section key={k} className={idx > 0 ? "print-break mt-10" : "mt-6"}>
                 <h2 className="display text-[26px] text-navy">{LABEL[k]}</h2>
                 {need && says && <div className="mt-2 border-l-4 border-royal pl-3 text-[12px] leading-relaxed">
-                  <p><b>What I still need:</b> {need.creditsLeft} of {SCHEDULE_RULES.totalCredits} credits{need.nowCredits > 0 && " after this year"}. <b>{says.title}</b> {!says.ok && says.body}</p>
+                  <p><b>What I still need:</b> {need.creditsLeft} of {SCHEDULE_RULES.totalCredits} credits{need.nowCredits > 0 && " after this year"}. <b>{says.title}</b> {!says.ok && says.body} {unfinishedYear(history!)?.text}</p>
                   {ask.length > 0 && <p><b>To make up:</b> {ask.map((m) => `${m.name} (${m.how === "retake" ? `${m.when}th grade` : "ask counselor"})`).join(", ")}</p>}
                 </div>}
                 <div className="mt-3 grid grid-cols-4 gap-3">
@@ -81,8 +81,8 @@ export default function PrintModal({ plans, bases, history, overrides, profile, 
                         <ol className="mt-1.5 space-y-1">
                           {rows.filter((r) => r.slot.grade === g).map(({ slot, course }) => (
                             <li key={slot.id} className="border-l-4 pl-1.5 text-[11.5px] leading-snug" style={{ borderColor: CATS[catOf(slot.cat === "pathway", course.dept)].color, printColorAdjust: "exact" }}>
-                              {course.name}{course.weight !== "regular" && <b className="ml-1 font-mono text-[9px]">{course.weight === "ap" ? "AP" : "H"}</b>}
-                              <span className="ml-1 font-mono text-[9px] text-slate2">{slot.result === "F" ? "not passed, 0" : sumCredits(course)}cr{slot.result === "D" && ", D: no A–G"}</span>
+                              {classLabel(slot, course)}{course.weight !== "regular" && <b className="ml-1 font-mono text-[9px]">{course.weight === "ap" ? "AP" : "H"}</b>}
+                              <span className="ml-1 font-mono text-[9px] text-slate2">{slot.result === "F" ? "not passed, 0" : slot.result === "hold" ? 0 : sumCredits(course)}cr{slot.result === "D" && ", D: no A–G"}</span>
                             </li>
                           ))}
                         </ol>

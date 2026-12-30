@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { COURSES, Grade, PATHWAY_ORDER } from "@/data/mhhsData";
 import { EMPTY_PROFILE, GenKind, Profile, Result, analyze, applyEdits, buildPlan, effectiveOverrides, optionsFor, planAsText, prereqMet, priorCourseIds, resolved } from "./planner";
-import { History, HistoryRow, buildRemaining, classKey, finishedPlan, firstOpen, fitOf, importedFor, keepEdits, lostToD, makeUps, planFor, publicPlan, shareSnapshot, stillNeed } from "./history";
+import { History, HistoryRow, buildRemaining, classKey, finishedPlan, firstOpen, fitOf, importedFor, keepEdits, lostToD, makeUps, planFor, publicPlan, shareSnapshot, stillNeed, unfinishedYear } from "./history";
 import { buildContext } from "./advisorContext";
+import { classLabel } from "./planner";
+import { verdict } from "../components/StillNeed";
 
 const KINDS: GenKind[] = ["basic", "balanced", "rigor"];
 const me = (p: Partial<Profile> = {}): Profile => ({ ...EMPTY_PROFILE, ...p });
@@ -180,4 +182,71 @@ describe("results never leave the browser", () => {
     expect(text(flip("F"))).toBe(text(flip("C")));
     expect(text(eleventh).match(/Math 2/g)).toHaveLength(1);
   });
+});
+
+describe("a required class our list doesn't offer again", () => {
+  const held = (h: History, k: GenKind, path = "business") => left(h, k, path).slots.filter((s) => s.result === "hold");
+  const noMath: History = { grade: 11, rows: [...y(9, "eng9 math1 bio globalhealth pe1 introbiz"), ...y(10, "eng10 math2:F chem wh pe2 intbiz"), ...y(11, "eng11 physics ush mkt spanish1 psych", "now")] };
+  const noEng9: History = { grade: 10, rows: y(9, "eng9:F math1 bio globalhealth pe1 ied") };
+  it("11th grader who didn't pass Math 2 and has no math this year: holds a spot in 12th", () => {
+    for (const k of KINDS) {
+      const p = left(noMath, k, "business"), s = held(noMath, k);
+      expect(s.map((x) => [x.grade, x.courseId]), k).toEqual([[12, "math2"]]);
+      expect(classLabel(s[0], COURSES.math2)).toBe("Math 2 retake: confirm with your counselor");
+      expect(p.slots.filter((x) => x.grade === 12 && ["english", "history"].includes(x.cat)), k).toHaveLength(2); // required classes stay
+      expect(analyze(p, {}).grad.find((r) => r.id === "math"), k).toMatchObject({ have: 10, met: false });
+      expect(fitOf(noMath, p), k).toMatchObject({ gradOK: false, ask: [{ id: "math2", held: true, when: 12 }] });
+      const v = verdict(fitOf(noMath, p), fitOf(noMath, p), 1, noMath);
+      expect(v.title).toMatch(/don't all fit/); expect(v.body).toMatch(/counselor/); expect(v.body).toContain("held a spot for Math 2 in 12th grade");
+    }
+  });
+  it("10th grader who didn't pass English 9: holds it in 10th next to English 10", () => {
+    for (const k of KINDS) {
+      const p = left(noEng9, k), tenthYear = p.slots.filter((s) => s.grade === 10);
+      expect(held(noEng9, k, "engineering").map((x) => [x.grade, x.courseId]), k).toEqual([[10, "eng9"]]);
+      expect(tenthYear.some((s) => /^eng10/.test(s.courseId)), k).toBe(true);
+      expect(tenthYear.map((s) => s.cat), k).toEqual(expect.arrayContaining(["math", "science", "history", "pe"]));
+      expect(analyze(p, {}).grad.find((r) => r.id === "english"), k).toMatchObject({ have: 30, met: false });
+      expect(fitOf(noEng9, p).gradOK, k).toBe(false);
+    }
+  });
+  it("holds every blocked class required by name, and puts Math 1 before Math 2", () => {
+    const h: History = { grade: 10, rows: y(9, "eng9 math1:F bio:F globalhealth:F pe1:F ied") };
+    for (const k of KINDS) {
+      const p = left(h, k);
+      expect(held(h, k, "engineering").map((s) => s.courseId).sort(), k).toEqual(["bio", "globalhealth", "math1", "pe1"]);
+      const when = (id: string) => p.slots.find((s) => s.result !== "F" && classKey(s.courseId) === id)?.grade ?? 0;
+      expect(when("math2"), k).toBeGreaterThan(when("math1"));
+    }
+  });
+  it("still schedules the class itself when it is offered", () => expect(KINDS.flatMap((k) => held(eleventh, k, "engineering"))).toEqual([]));
+  it("counts normally if the student swaps the held spot", () => {
+    const p = left(noMath, "basic", "business"), o = { [`basic:${held(noMath, "basic")[0].id}`]: "guitar" };
+    expect(analyze(p, o).total).toBe(analyze(p, {}).total + 10);
+    expect(makeUps(noMath, p, o)[0]).toMatchObject({ how: "ask" });
+  });
+  it("never shares the retake label", () => {
+    const p = me({ grade: 11 }), plan = planFor("balanced", p, "business", noMath);
+    for (const text of [JSON.stringify(shareSnapshot(plan, {}, p, "x")), buildContext(p, {}, "business", null, null, noMath), planAsText(publicPlan(plan, {}), {}, "")]) expect(text).not.toMatch(/retake|confirm with|hold/i);
+  });
+});
+
+describe("a current year that isn't all entered", () => {
+  const two: History = { grade: 11, rows: [...y(9, NINTH), ...y(10, TENTH), ...y(11, "eng11 math3", "now")] };
+  const says = (h: History, k: GenKind) => { const f = fitOf(h, left(h, k)); return verdict(f, f, 1, h); };
+  it("11th grader with only 2 classes: asks for the rest and doesn't say requirements can't fit", () => {
+    expect(unfinishedYear(two)?.text).toBe("You entered 2 of 6 classes for 11th grade. Add the rest for an accurate plan.");
+    for (const k of KINDS) { expect(fitOf(two, left(two, k)).gradOK, k).toBe(false); expect(says(two, k).title, k).toBe("We can't tell yet if everything fits."); expect(says(two, k).body, k).not.toMatch(/still missing/i); }
+  });
+  it("gives the real answer once the student says that's all they take", () => {
+    const h = { ...two, fewer: 2 };
+    expect(unfinishedYear(h)).toBeNull();
+    for (const k of KINDS) expect(says(h, k).title, k).toMatch(/don't all fit/);
+    expect(unfinishedYear({ ...h, rows: h.rows.slice(0, -1) })?.entered).toBe(1); // asks again if the classes change
+  });
+  it("still warns when even a full year couldn't cover the gap", () => {
+    const h: History = { grade: 12, rows: [...y(9, NINTH), ...y(12, "eng12 govecon", "now")] };
+    expect(verdict(fitOf(h, left(h)), fitOf(h, left(h)), 0, h).title).toMatch(/even with 6 classes this year/);
+  });
+  it("says nothing about a full year", () => expect(unfinishedYear(tenth)).toBeNull());
 });

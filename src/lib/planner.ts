@@ -40,7 +40,7 @@ export interface Slot {
   courseId: string;
   seventh?: boolean;
   /** set only on classes from a finished or current year, which are locked */
-  result?: Result;
+  result?: Result | "hold"; // "hold" = a retake spot our grade list doesn't offer that year: 0 credits until a counselor confirms it
 }
 export interface Plan { /** last grade that is locked */ lockedThrough?: number;  kind: PlanKind; pathway: PathwayId; slots: Slot[]; outside?: { language: string }; dancePE?: boolean }
 
@@ -255,9 +255,9 @@ export function nextAddedId(overrides: Record<string, string>, kind: PlanKind, g
 }
 
 export function gradeStats(plan: Plan, overrides: Record<string, string>, grade: Grade) {
-  const ss = plan.slots.filter((s) => s.grade === grade);
-  const courses = ss.map((s) => courseOf(overrides[`${plan.kind}:${s.id}`] ?? s.courseId));
-  const credits = ss.reduce((a, s, i) => a + (s.result === "F" ? 0 : sumCredits(courses[i])), 0);
+  const rows = resolved(plan, overrides).filter((r) => r.slot.grade === grade);
+  const ss = rows.map((r) => r.slot), courses = rows.map((r) => r.course);
+  const credits = ss.reduce((a, s, i) => a + (s.result === "F" || s.result === "hold" ? 0 : sumCredits(courses[i])), 0);
   const weighted = courses.filter((c) => c.weight !== "regular").length;
   const outsideDay = courses.filter((c) => c.source === "delta").length; // taken outside the school day
   const outsideWeighted = courses.filter((c) => c.source && c.weight !== "regular").length; // Delta classes you chose are not counted against the target
@@ -273,8 +273,14 @@ export function gradeStats(plan: Plan, overrides: Record<string, string>, grade:
 export const sumCredits = (c: Course) => Object.values(c.credits).reduce((a, b) => a + (b ?? 0), 0);
 
 export function resolved(plan: Plan, overrides: Record<string, string>): { slot: Slot; course: Course }[] {
-  return plan.slots.map((s) => ({ slot: s, course: courseOf(overrides[`${plan.kind}:${s.id}`] ?? s.courseId) }));
+  return plan.slots.map((s) => {
+    const swapped = overrides[`${plan.kind}:${s.id}`];
+    // a held spot swapped for another class is a normal planned class
+    return { slot: s.result === "hold" && swapped && swapped !== s.courseId ? { ...s, result: undefined } : s, course: courseOf(swapped ?? s.courseId) };
+  });
 }
+/** Class name for the student's own screen and printout. Never use it for anything shared: the label gives a result away. */
+export const classLabel = (slot: Slot, course: Course) => (slot.result === "hold" ? `${course.name} retake: confirm with your counselor` : course.name);
 
 /**
  * The classes that earn something. A class that wasn't passed earns nothing, a D earns credits but no A–G,
@@ -283,9 +289,9 @@ export function resolved(plan: Plan, overrides: Record<string, string>): { slot:
 function countedCourses(plan: Plan, overrides: Record<string, string>): Course[] {
   const rows = resolved(plan, overrides);
   if (!rows.some((r) => r.slot.result)) return rows.map((r) => r.course);
-  const passed = new Map(rows.filter((r) => r.slot.result && r.slot.result !== "F").map((r) => [r.course.id, r.slot.result!]));
+  const passed = new Map(rows.filter((r) => r.slot.result && r.slot.result !== "F" && r.slot.result !== "hold").map((r) => [r.course.id, r.slot.result!]));
   return rows.flatMap(({ slot, course }) => {
-    if (slot.result === "F") return [];
+    if (slot.result === "F" || slot.result === "hold") return [];
     if (slot.result === "D") return [{ ...course, ag: {} }];
     if (slot.result) return [course];
     const before = course.id.startsWith("custom:") ? undefined : passed.get(course.id);
@@ -345,7 +351,7 @@ const PLACEMENT_SATISFIES: Record<string, string[]> = { m1: [], m2: ["math1"], m
 export function priorCourseIds(plan: Plan, overrides: Record<string, string>, grade: Grade, profile: Profile): Set<string> {
   const s = new Set<string>(PLACEMENT_SATISFIES[profile.math] ?? []);
   for (const { slot, course } of resolved(plan, overrides)) {
-    if (slot.grade >= grade) continue;
+    if (slot.grade >= grade || slot.result === "hold") continue;
     if (slot.result) for (const id of placedPast(course)) s.add(id);
     if (slot.result === "F") continue;
     const ids = [course.id, ...(slot.result ? standsFor(course.id) : [])];

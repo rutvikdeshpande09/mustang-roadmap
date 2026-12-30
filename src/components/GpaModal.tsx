@@ -17,7 +17,7 @@ export default function GpaModal({ plans, overrides, initial, onClose }: { plans
   const [picked, setPicked] = useStored<Record<string, LetterGrade>>("mr_gpa_grades", {});
   useEffect(() => { bump("gpa_opened"); }, []);
   const hasMine = plans.mine.slots.length > 0;
-  const rows = useMemo(() => resolved(plans[which], overrides), [plans, which, overrides]);
+  const rows = useMemo(() => resolved(plans[which], overrides).filter((r) => r.slot.result !== "hold"), [plans, which, overrides]);
   const went = Object.fromEntries(rows.flatMap(({ slot }) => (slot.result === "D" || slot.result === "F" ? [[slot.id, slot.result as LetterGrade]] : []))) as Record<string, LetterGrade>;
   const key = (slotId: string) => `${which}:${slotId}`;
   const letter = (slotId: string): LetterGrade => picked[key(slotId)] ?? went[slotId] ?? "A";

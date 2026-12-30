@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ImagePlus, Lock, Plus, X } from "lucide-react";
 import { CATS, COURSES, Course, Grade, catOf } from "@/data/mhhsData";
 import { Result, courseOf, encodeCustom, matchCourseName } from "@/lib/planner";
-import type { History } from "@/lib/history";
+import { History, unfinishedYear } from "@/lib/history";
 import ImportPlan from "./ImportPlan";
 
 const GRADES: Grade[] = [9, 10, 11, 12];
@@ -51,12 +51,15 @@ export default function ClassHistory({ grade, initial, onDone, onBack }: { grade
   const [step, setStep] = useState<"classes" | "results" | "photo">("classes");
   // Classes that were "this year" last time are finished once the grade moves up, so they need a result
   const [rows, setRows] = useState<Draft>(() => (initial?.rows ?? []).filter((r) => r.g <= grade).map((r) => ({ g: r.g, id: r.id, r: r.g < grade && r.r !== "now" ? r.r : undefined })));
+  const [fewer, setFewer] = useState<number | undefined>(initial?.grade === grade ? initial.fewer : undefined);
+  const nowCount = rows.filter((r) => r.g === grade).length;
+  const part = unfinishedYear({ grade, rows: rows.map((r) => ({ g: r.g, id: r.id, r: "now" })) });
   const shown = GRADES.filter((g) => g <= grade);
   const finished = rows.filter((r) => r.g < grade);
   const emptyPast = shown.filter((g) => g < grade && !rows.some((r) => r.g === g));
 
   const go = (s: typeof step) => { setStep(s); window.scrollTo({ top: 0 }); };
-  const finish = () => onDone({ grade, rows: rows.map((r) => ({ g: r.g, id: r.id, r: r.g === grade ? "now" : r.r ?? "C" })) });
+  const finish = () => onDone({ grade, fewer: fewer === nowCount ? fewer : undefined, rows: rows.map((r) => ({ g: r.g, id: r.id, r: r.g === grade ? "now" : r.r ?? "C" })) });
 
   if (step === "photo")
     return <ImportPlan grades={shown} onCancel={() => go("classes")} onBuild={(plan) => {
@@ -128,6 +131,12 @@ export default function ClassHistory({ grade, initial, onDone, onBack }: { grade
         ))}
       </div>
       {emptyPast.length > 0 && <p role="status" className="mt-6 rounded-[10px] bg-goldsoft px-4 py-3 text-[14px] text-ink">No classes yet for {emptyPast.map((g) => `${ordinal(g)} grade`).join(" and ")}. We&rsquo;ll count those years as 0 credits until you add them.</p>}
+      {rows.length > 0 && part && (
+        <div className="mt-6 rounded-[10px] bg-goldsoft px-4 py-3 text-[14.5px] text-ink">
+          {fewer !== nowCount && <p role="status">{part.text}{nowCount === 0 && grade > 9 && " Haven't picked them yet? Leave it blank and we'll suggest them."}</p>}
+          {nowCount > 0 && <label className="flex min-h-[44px] cursor-pointer items-center gap-3 font-medium"><input type="checkbox" className="h-5 w-5 accent-navy" checked={fewer === nowCount} onChange={(e) => setFewer(e.target.checked ? nowCount : undefined)} />I&rsquo;m only taking {nowCount} {nowCount === 1 ? "class" : "classes"} this year</label>}
+        </div>
+      )}
       <div className="mt-8 flex flex-wrap items-center gap-4">
         <button className="btn-navy text-[15px] disabled:opacity-40" disabled={!rows.length} onClick={() => (finished.length ? go("results") : finish())}>Continue <ArrowRight size={16} /></button>
         {rows.length > 0 && <button className="btn-ghost" onClick={() => setRows([])}>Clear all</button>}
