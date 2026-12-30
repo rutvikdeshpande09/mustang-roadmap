@@ -1,4 +1,5 @@
 "use client";
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { AlertTriangle, Check, Circle, ImagePlus, Link2, Lock, Minus, Printer, RotateCcw, Sparkles, X } from "lucide-react";
@@ -503,7 +504,8 @@ function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  return (
+  // Drawn on the page body, like the other pop-ups, so the site header can't cover the title and Close button
+  return createPortal(
     <>
       <motion.div className="no-print fixed inset-0 z-40 bg-ink/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} aria-hidden />
       <motion.aside role="dialog" aria-modal="true" aria-label={`${course.name} details`}
@@ -603,7 +605,8 @@ function CourseDrawer({ plan, slot, overrides, profile, onSwap, onReset, onClose
             : <button onClick={onRemove} className="text-[13px] text-warn underline underline-offset-4 hover:no-underline">Remove this class from my plan</button>}
         </div>
       </motion.aside>
-    </>
+    </>,
+    document.body
   );
 }
 
