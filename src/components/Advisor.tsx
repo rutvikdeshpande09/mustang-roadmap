@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Send, Sparkles, X } from "lucide-react";
 import { ImportedPlan, OutsideState, Profile } from "@/lib/planner";
 import { PathwayId } from "@/data/mhhsData";
+import type { History } from "@/lib/history";
 import { buildContext } from "@/lib/advisorContext";
 import { localAnswer } from "@/lib/localAnswer";
 
@@ -15,7 +16,7 @@ const SUGGEST = [
   "Is my schedule too heavy?",
 ];
 
-export default function Advisor({ profile, overrides, pathway, imported, outside }: { profile: Profile | null; overrides: Record<string, string>; pathway: PathwayId | null; imported: ImportedPlan | null; outside: OutsideState }) {
+export default function Advisor({ profile, overrides, pathway, imported, outside, history }: { history: History | null; profile: Profile | null; overrides: Record<string, string>; pathway: PathwayId | null; imported: ImportedPlan | null; outside: OutsideState }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -29,7 +30,7 @@ export default function Advisor({ profile, overrides, pathway, imported, outside
     setMsgs(next); setInput(""); setBusy(true);
     try {
       const r = await fetch("/api/advisor", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next, context: buildContext(profile, overrides, pathway, imported, outside) }) });
+        body: JSON.stringify({ messages: next, context: buildContext(profile, overrides, pathway, imported, outside, history) }) });
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json();
       setOffline("");
@@ -87,7 +88,7 @@ export default function Advisor({ profile, overrides, pathway, imported, outside
                   className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-[14px] outline-none focus:border-navy" />
                 <button type="submit" disabled={busy || !input.trim()} aria-label="Send" className="grid h-10 w-10 place-items-center rounded-full bg-navy text-white disabled:opacity-40"><Send size={15} /></button>
               </form>
-              <p className="mt-2 text-[10.5px] leading-snug text-slate2">Your question, quiz answers and plan are sent to an AI service to write the reply. Don&apos;t share your name or contact details. AI can be wrong — confirm with your counselor.</p>
+              <p className="mt-2 text-[10.5px] leading-snug text-slate2">Your question, quiz answers and plan are sent to an AI service to write the reply. Class results aren&apos;t. Don&apos;t share your name or contact details. AI can be wrong — confirm with your counselor.</p>
             </div>
           </motion.aside>
         )}

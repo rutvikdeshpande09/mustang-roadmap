@@ -5,7 +5,7 @@ import { COURSES, Dept, Grade } from "@/data/mhhsData";
 import { ImportedPlan, courseOf, encodeCustom, matchCourseName } from "@/lib/planner";
 
 type Row = { key: number; grade: Grade; text: string; id: string };
-const GRADES: Grade[] = [9, 10, 11, 12];
+const ALL: Grade[] = [9, 10, 11, 12];
 let uid = 1;
 const OPTIONS = Object.values(COURSES).filter((c) => !c.id.startsWith("xlang")).sort((a, b) => a.name.localeCompare(b.name));
 
@@ -31,7 +31,9 @@ async function downscale(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export default function ImportPlan({ onBuild, onCancel }: { onBuild: (rows: ImportedPlan) => void; onCancel: () => void }) {
+/** `grades` = only these years, when a current student is adding classes they have taken. */
+export default function ImportPlan({ onBuild, onCancel, grades }: { onBuild: (rows: ImportedPlan) => void; onCancel: () => void; grades?: Grade[] }) {
+  const GRADES = grades ?? ALL;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -67,15 +69,15 @@ export default function ImportPlan({ onBuild, onCancel }: { onBuild: (rows: Impo
   return (
     <div className="mx-auto max-w-[920px]">
       <button onClick={onCancel} className="btn-ghost mb-8 !px-3 !py-1.5 text-[13px]"><ArrowLeft size={14} /> Back</button>
-      <p className="eyebrow">Already have a plan?</p>
-      <h1 className="display mt-3 text-[44px] leading-[0.98] text-navy md:text-[72px]">Upload it. We&rsquo;ll <span className="italic text-gold">build it.</span></h1>
+      <p className="eyebrow">{grades ? "Classes you've taken" : "Already have a plan?"}</p>
+      <h1 className="display mt-3 text-[44px] leading-[0.98] text-navy md:text-[72px]">{grades ? "Upload a screenshot." : <>Upload it. We&rsquo;ll <span className="italic text-gold">build it.</span></>}</h1>
       <p className="mt-4 max-w-[58ch] text-[16px] leading-relaxed text-slate2">
-        Drop in a screenshot or photo of your 4-year plan. We read the classes, match them to the 2026–27 course list, and put them in the planner, where you can edit them and ask the advisor for a review.
+        {grades ? "Use a picture that shows class names by year. We read the names, match them to the 2026–27 course list, and let you fix anything before you continue." : "Drop in a screenshot or photo of your 4-year plan. We read the classes, match them to the 2026–27 course list, and put them in the planner, where you can edit them and ask the advisor for a review."}
       </p>
 
       <div className="mt-6 flex gap-3 rounded-[10px] border border-line bg-card p-4 text-[13.5px] leading-relaxed text-slate2">
         <ShieldAlert size={18} className="mt-0.5 shrink-0 text-royal" aria-hidden />
-        <p><b className="text-ink">Before you upload:</b> crop out your name, student ID and anything personal. The image is sent to an AI service to read the text, and it isn&rsquo;t stored by this site.</p>
+        <p><b className="text-ink">Before you upload:</b> crop out your name, student ID{grades ? ", grades" : ""} and anything personal. The image is sent to an AI service to read the text, and it isn&rsquo;t stored by this site.</p>
       </div>
 
       {!rows && (
@@ -87,8 +89,8 @@ export default function ImportPlan({ onBuild, onCancel }: { onBuild: (rows: Impo
           </button>
           {preview && busy && <img src={preview} alt="Your uploaded plan" className="mt-6 max-h-[260px] rounded-[8px] border border-line" />}
           {err && <p role="alert" className="mt-4 text-[14px] text-warn">{err}</p>}
-          <p className="mt-8 text-[14px] text-slate2">No screenshot?{" "}
-            <button className="underline decoration-gold underline-offset-4 hover:text-ink" onClick={() => setRows(GRADES.map((g) => toRow(g, `English ${g}`)))}>Type your classes instead</button>.</p>
+          {!grades && <p className="mt-8 text-[14px] text-slate2">No screenshot?{" "}
+            <button className="underline decoration-gold underline-offset-4 hover:text-ink" onClick={() => setRows(GRADES.map((g) => toRow(g, `English ${g}`)))}>Type your classes instead</button>.</p>}
         </div>
       )}
 
@@ -127,7 +129,7 @@ export default function ImportPlan({ onBuild, onCancel }: { onBuild: (rows: Impo
             ))}
           </div>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <button className="btn-navy text-[15px]" onClick={build}>Build in planner</button>
+            <button className="btn-navy text-[15px]" onClick={build}>{grades ? "Use these classes" : "Build in planner"}</button>
             <button className="btn-ghost" onClick={() => { setRows(null); setPreview(""); }}>Start over</button>
           </div>
         </div>

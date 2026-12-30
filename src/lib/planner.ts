@@ -22,11 +22,15 @@ export type SlotCat =
 export interface Profile {
   subjects: string[]; careers: string[]; math: string; workload: string;
   language: string; languageOther?: string; background?: string; creative: string; vibe: string[];
+  /** 9–12 for a current student; missing for an incoming 9th grader */ grade?: Grade;
   /** use a dance class for the second year of PE (needs a PE waiver) */ dancePE?: boolean;
 }
 export const EMPTY_PROFILE: Profile = {
   subjects: [], careers: [], math: "m1", workload: "steady", language: "spanish", languageOther: "", background: "", creative: "art", vibe: [],
 };
+
+/** How a class went. "now" = taking it this year. Stays in the browser: see history.ts. */
+export type Result = "C" | "D" | "F" | "now";
 
 export interface Slot {
   id: string;            // stable within a plan: `${grade}-${cat}-${n}`
@@ -35,8 +39,10 @@ export interface Slot {
   label: string;
   courseId: string;
   seventh?: boolean;
+  /** set only on classes from a finished or current year, which are locked */
+  result?: Result;
 }
-export interface Plan { kind: PlanKind; pathway: PathwayId; slots: Slot[]; outside?: { language: string }; dancePE?: boolean }
+export interface Plan { /** last grade that is locked */ lockedThrough?: number;  kind: PlanKind; pathway: PathwayId; slots: Slot[]; outside?: { language: string }; dancePE?: boolean }
 
 /* ─────────── Pathway scoring ─────────── */
 
@@ -236,6 +242,7 @@ export function applyEdits(plan: Plan, overrides: Record<string, string>): Plan 
   for (const [key, val] of Object.entries(overrides)) {
     if (!key.startsWith(`${k}:`)) continue;
     const rest = key.slice(k.length + 1);
+    if (plan.lockedThrough && parseInt(rest.replace(/^[-+]/, ""), 10) <= plan.lockedThrough) continue; // finished years can't be edited
     if (rest.startsWith("-")) removed.add(rest.slice(1));
     else if (rest.startsWith("+")) { const id = rest.slice(1); added.push({ id, grade: parseInt(id, 10) as Grade, cat: "open", label: "Added class", courseId: val }); }
   }
@@ -250,7 +257,7 @@ export function nextAddedId(overrides: Record<string, string>, kind: PlanKind, g
 export function gradeStats(plan: Plan, overrides: Record<string, string>, grade: Grade) {
   const ss = plan.slots.filter((s) => s.grade === grade);
   const courses = ss.map((s) => courseOf(overrides[`${plan.kind}:${s.id}`] ?? s.courseId));
-  const credits = courses.reduce((a, c) => a + sumCredits(c), 0);
+  const credits = ss.reduce((a, s, i) => a + (s.result === "F" ? 0 : sumCredits(courses[i])), 0);
   const weighted = courses.filter((c) => c.weight !== "regular").length;
   const outsideDay = courses.filter((c) => c.source === "delta").length; // taken outside the school day
   const outsideWeighted = courses.filter((c) => c.source && c.weight !== "regular").length; // Delta classes you chose are not counted against the target
@@ -269,8 +276,25 @@ export function resolved(plan: Plan, overrides: Record<string, string>): { slot:
   return plan.slots.map((s) => ({ slot: s, course: courseOf(overrides[`${plan.kind}:${s.id}`] ?? s.courseId) }));
 }
 
+/**
+ * The classes that earn something. A class that wasn't passed earns nothing, a D earns credits but no A–G,
+ * and repeating a class you passed never counts its credits twice.
+ */
+function countedCourses(plan: Plan, overrides: Record<string, string>): Course[] {
+  const rows = resolved(plan, overrides);
+  if (!rows.some((r) => r.slot.result)) return rows.map((r) => r.course);
+  const passed = new Map(rows.filter((r) => r.slot.result && r.slot.result !== "F").map((r) => [r.course.id, r.slot.result!]));
+  return rows.flatMap(({ slot, course }) => {
+    if (slot.result === "F") return [];
+    if (slot.result === "D") return [{ ...course, ag: {} }];
+    if (slot.result) return [course];
+    const before = course.id.startsWith("custom:") ? undefined : passed.get(course.id);
+    return before === "D" ? [{ ...course, credits: {} }] : before ? [] : [course];
+  });
+}
+
 export function analyze(plan: Plan, overrides: Record<string, string>) {
-  const list = resolved(plan, overrides).map((x) => x.course);
+  const list = countedCourses(plan, overrides);
   const earned: Record<Dept, number> = { english: 0, math: 0, science: 0, history: 0, language: 0, vapa: 0, pe: 0, health: 0, elective: 0 };
   for (const c of list) for (const [d, v] of Object.entries(c.credits)) earned[d as Dept] += v as number;
   // An approved PE waiver plus one year of dance covers the second PE year (10 credits at most)
@@ -298,6 +322,11 @@ export function analyze(plan: Plan, overrides: Record<string, string>) {
   for (const c of list) for (const [a, v] of Object.entries(c.ag)) agEarned[a as AGArea] += v as number;
   // UC counts surplus a–f courses toward the area g college-prep elective
   for (const a of AG_AREAS) if (a.id !== "g") agEarned.g += Math.max(0, agEarned[a.id] - a.required * 10);
+  if (plan.lockedThrough) { // A–G language years must be in the same language
+    const per: Record<string, number> = {};
+    for (const c of list) if (c.ag.e) { const l = c.id.startsWith("custom:") ? c.id : c.id.replace(/\d$/, ""); per[l] = (per[l] ?? 0) + c.ag.e; }
+    agEarned.g -= Math.max(0, agEarned.e - 20); agEarned.e = Math.max(0, ...Object.values(per)); agEarned.g += Math.max(0, agEarned.e - 20);
+  }
   if (plan.outside) agEarned.e += 20; // provisional: outside-school language, pending counselor verification
   const ag = AG_AREAS.map((a) => {
     const years = agEarned[a.id] / 10;
@@ -315,16 +344,37 @@ const PLACEMENT_SATISFIES: Record<string, string[]> = { m1: [], m2: ["math1"], m
 
 export function priorCourseIds(plan: Plan, overrides: Record<string, string>, grade: Grade, profile: Profile): Set<string> {
   const s = new Set<string>(PLACEMENT_SATISFIES[profile.math] ?? []);
-  for (const { slot, course } of resolved(plan, overrides)) if (slot.grade < grade) s.add(course.id);
+  for (const { slot, course } of resolved(plan, overrides)) {
+    if (slot.grade >= grade) continue;
+    if (slot.result) for (const id of placedPast(course)) s.add(id);
+    if (slot.result === "F") continue;
+    const ids = [course.id, ...(slot.result ? standsFor(course.id) : [])];
+    for (const id of ids) s.add(slot.result === "D" ? `D:${id}` : id);
+  }
   return s;
 }
+/** Earlier levels you must have finished or skipped to be placed in this math or language class. */
+function placedPast(c: Course): string[] {
+  if (c.dept === "math" && c.mathLevel) return ["math1", "math2"].slice(0, Math.max(0, c.mathLevel - 1));
+  if (c.dept === "language" && /^[a-z]+\d$/.test(c.id)) return Array.from({ length: Number(c.id.slice(-1)) - 1 }, (_, i) => c.id.slice(0, -1) + (i + 1));
+  return [];
+}
+/** MHHS classes that a Delta class, or Tech Business Communications, takes the place of. */
+export function standsFor(id: string): string[] {
+  return id === "tbc1" ? ["eng11"] : id === "tbc2" ? ["eng12"] : DELTA_OPTIONS.find((o) => o.courseId === id)?.replaces ?? [];
+}
+/** Our data asks for a C or better: every CTE pathway class, and any class whose prerequisite says so. */
+export const needsC = (c: Course) => (!!c.pathway && PATHWAYS[c.pathway].cte) || /\b[BC] or (better|higher)/i.test(c.prereqText ?? "");
 export function prereqMet(course: Course, prior: Set<string>) {
   if (!course.prereq || course.prereq.length === 0) return true;
-  return course.prereq.some((p) => prior.has(p));
+  return course.prereq.some((p) => prior.has(p) || (prior.has(`D:${p}`) && !needsC(course)));
 }
+/** Classes finished with a C or better, or being taken now. */
+export const passedIds = (plan: Plan) => new Set(plan.slots.filter((s) => s.result === "C" || s.result === "now").map((s) => s.courseId));
 
 export function optionsFor(slot: Slot, plan: Plan, overrides: Record<string, string>, profile: Profile): Course[] {
-  const all = Object.values(COURSES).filter((c) => !c.source);
+  const done = passedIds(plan);
+  const all = Object.values(COURSES).filter((c) => !c.source && !done.has(c.id));
   const g = slot.grade;
   const fits = (c: Course) => c.grades.includes(g);
   const pathway = PATHWAYS[plan.pathway];
@@ -343,7 +393,7 @@ export function optionsFor(slot: Slot, plan: Plan, overrides: Record<string, str
     case "language": return all.filter((c) => c.dept === "language" && fits(c));
     case "pathway": {
       const step = pathway.seq.find((s) => s.grade === g);
-      return (step?.options ?? []).map((o) => COURSES[o]);
+      return (step?.options ?? []).filter((o) => !done.has(o)).map((o) => COURSES[o]);
     }
     case "open":
       return all.filter((c) => fits(c) && (!c.pathway || c.pathway === "performing") && ["elective", "vapa", "language", "math", "science"].includes(c.dept) && c.id !== "globalhealth")
@@ -461,20 +511,21 @@ export const EMPTY_OUTSIDE: OutsideState = { ids: [], grades: {}, extras: [] };
 export function effectiveOverrides(
   profile: Profile | null, pathway: PathwayId | null, imported: ImportedPlan | null,
   overrides: Record<string, string>, outside: OutsideState,
+  make: (kind: GenKind, profile: Profile, pathway: PathwayId) => Plan = buildPlan, makeMine: (rows: ImportedPlan, pathway: PathwayId) => Plan = buildImported,
 ): Record<string, string> {
   if (!outside.ids.length) return overrides;
   const eff = { ...overrides };
   const active = pathway ?? (profile ? topPathways(profile)[0] : "humanities");
   const plans: Plan[] = [];
-  if (profile) for (const k of ["basic", "balanced", "rigor"] as const) plans.push(buildPlan(k, profile, active));
-  if (imported) plans.push(buildImported(imported, active));
+  if (profile) for (const k of ["basic", "balanced", "rigor"] as const) plans.push(make(k, profile, active));
+  if (imported) plans.push(makeMine(imported, active));
   for (const base of plans) {
     const plan = applyEdits(base, overrides);
     const rows = resolved(plan, overrides);
     for (const id of outside.ids) {
       const opt = DELTA_OPTIONS.find((o) => o.id === id); if (!opt) continue;
       if (opt.replaces) {
-        const hit = rows.find((r) => opt.replaces!.includes(r.course.id) || opt.replaces!.includes(overrides[`${plan.kind}:${r.slot.id}`] ?? ""));
+        const hit = rows.find((r) => !r.slot.result && (opt.replaces!.includes(r.course.id) || opt.replaces!.includes(overrides[`${plan.kind}:${r.slot.id}`] ?? "")));
         if (hit) eff[`${plan.kind}:${hit.slot.id}`] = opt.courseId;
       } else {
         const g = outside.grades[id] ?? 11;

@@ -18,7 +18,8 @@ const ICON: Record<string, string> = {
   "vibe.compete": "🏅", "vibe.serve": "🤝", "vibe.lead": "📣", "vibe.build": "🔧", "vibe.create": "✨", "vibe.sport": "⚽",
 };
 
-export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p: Profile) => void; onCancel: () => void; initial: Profile | null }) {
+export default function Quiz({ onComplete, onCancel, initial, skip = [] }: { onComplete: (p: Profile) => void; onCancel: () => void; initial: Profile | null; /** questions a current student's classes already answer */ skip?: string[] }) {
+  const STEPS = QUIZ.filter((q) => !skip.includes(q.id));
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
   const [other, setOther] = useState(initial?.languageOther ?? "");
@@ -31,9 +32,9 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
       language: [p.language], creative: [p.creative], vibe: initial ? p.vibe : [],
     };
   });
-  const step = QUIZ[i];
+  const step = STEPS[i];
   const chosen = a[step.id] ?? [];
-  const last = i === QUIZ.length - 1;
+  const last = i === STEPS.length - 1;
   const showOther = !!((step.otherId && chosen.includes(step.otherId)) || (step.doneId && chosen.includes(step.doneId)));
   const needsOther = showOther && other.trim().length < 2;
   const canNext = !needsOther && (chosen.length > 0 || step.text || step.id === "subjects" || step.id === "careers" || step.id === "vibe");
@@ -58,11 +59,11 @@ export default function Quiz({ onComplete, onCancel, initial }: { onComplete: (p
     <section aria-labelledby="quiz-title" className="mx-auto max-w-[980px]">
       <div className="mb-10 flex items-center justify-between">
         <button onClick={onCancel} className="eyebrow hover:text-ink">← Exit quiz</button>
-        <p className="font-mono text-[14px] uppercase tracking-[0.1em] text-slate2">Question <span className="text-[18px] font-semibold text-navy">{i + 1}</span> of {QUIZ.length}</p>
+        <p className="font-mono text-[14px] uppercase tracking-[0.1em] text-slate2">Question <span className="text-[18px] font-semibold text-navy">{i + 1}</span> of {STEPS.length}</p>
       </div>
 
-      <div className="mb-12 flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={QUIZ.length} aria-valuenow={i + 1}>
-        {QUIZ.map((q, n) => (
+      <div className="mb-12 flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={i + 1}>
+        {STEPS.map((q, n) => (
           <div key={q.id} className="relative h-[3px] flex-1 overflow-hidden bg-line">
             <motion.div className="absolute inset-0 origin-left bg-royal" initial={false} animate={{ scaleX: n <= i ? 1 : 0 }} transition={{ type: "spring", stiffness: 260, damping: 32 }} />
           </div>

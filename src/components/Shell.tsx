@@ -4,6 +4,7 @@ import { MotionConfig, motion } from "framer-motion";
 import { Compass, Users, Trophy, MessagesSquare } from "lucide-react";
 import { useStored } from "@/lib/useStored";
 import { EMPTY_OUTSIDE, ImportedPlan, OutsideState, Profile, effectiveOverrides } from "@/lib/planner";
+import { History, importedFor, planFor } from "@/lib/history";
 import { accountsConfigured, getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/useAccount";
 import { PathwayId } from "@/data/mhhsData";
@@ -30,7 +31,10 @@ export default function Shell() {
   const [pathway, setPathway] = useStored<PathwayId | null>("mr:pathway", null);
   const [imported, setImported] = useStored<ImportedPlan | null>("mr:imported", null);
   const [outside, setOutside] = useStored<OutsideState>("mr:outside", EMPTY_OUTSIDE);
-  const effOverrides = useMemo(() => effectiveOverrides(profile, pathway, imported, overrides, outside), [profile, pathway, imported, overrides, outside]);
+  // Finished classes and results. Browser only: never add this to the account save below, a share link or an API call.
+  const [history, setHistory] = useStored<History | null>("mr:history", null);
+  const effOverrides = useMemo(() => effectiveOverrides(profile, pathway, imported, overrides, outside,
+    (k, p, path) => planFor(k, p, path, history), (rows, path) => importedFor(rows, profile, path, history)), [profile, pathway, imported, overrides, outside, history]);
 
   const { me, signOut } = useAccount();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -95,7 +99,7 @@ export default function Shell() {
         <div className="relative">
         <div className="waves" aria-hidden />
         <main className="relative z-10 mx-auto max-w-[1320px] px-5 pb-24 pt-8 md:px-8 md:pt-12">
-          {tab === "planner" && <Planner profile={profile} setProfile={setProfile} overrides={effOverrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} imported={imported} setImported={setImported} outside={outside} setOutside={setOutside} goTo={go} />}
+          {tab === "planner" && <Planner profile={profile} setProfile={setProfile} overrides={effOverrides} setOverrides={setOverrides} pathway={pathway} setPathway={setPathway} history={history} setHistory={setHistory} imported={imported} setImported={setImported} outside={outside} setOutside={setOutside} goTo={go} />}
           {tab === "activities" && <Activities profile={profile} goTo={go} pathway={pathway} />}
           {tab === "athletics" && <Athletics />}
           {tab === "advice" && <Advice />}
@@ -103,7 +107,7 @@ export default function Shell() {
         </div>
 
         {accountOpen && <AccountModal onClose={() => setAccountOpen(false)} />}
-        <Advisor profile={profile} overrides={effOverrides} pathway={pathway} imported={imported} outside={outside} />
+        <Advisor profile={profile} overrides={effOverrides} pathway={pathway} imported={imported} outside={outside} history={history} />
 
         <footer className="border-t border-line">
           <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-5 py-6 text-[12px] leading-relaxed text-slate2 md:px-8">
@@ -111,7 +115,7 @@ export default function Shell() {
               Planning aid only — not an official MHHS or LUSD document. Always confirm courses, prerequisites and graduation status with your counselor and in Aeries.
               Course titles beyond the published pathway sequences are representative and may differ from the current Course Catalog.
             </p>
-            <p className="font-mono text-[11px]">Your quiz answers and plan are saved in this browser, and in your account only if you sign in. They also leave your device when you ask the AI advisor (your question, answers and plan) upload a screenshot (the image is read by an AI service and not stored here), or post on the Advice Board (anonymous; the text is checked by an AI service first). Shared links save only the course list (no name, email or student ID) and expire after 90 days. The site also counts visits and feature use anonymously (a random ID or totals only, no name, email or IP).</p>
+            <p className="font-mono text-[11px]">Your quiz answers and plan are saved in this browser, and in your account only if you sign in. Class results (C or better, D, not passed) stay in this browser only. Your answers and plan also leave your device when you ask the AI advisor (your question, answers and plan) upload a screenshot (the image is read by an AI service and not stored here), or post on the Advice Board (anonymous; the text is checked by an AI service first). Shared links save only the course list (no name, email or student ID) and expire after 90 days. The site also counts visits and feature use anonymously (a random ID or totals only, no name, email or IP).</p>
             <p className="pt-1 text-[13px] font-medium text-ink">Made by Rutvik D.</p>
           </div>
         </footer>
