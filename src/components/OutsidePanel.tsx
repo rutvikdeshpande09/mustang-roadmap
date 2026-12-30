@@ -1,19 +1,20 @@
 "use client";
 import { useState } from "react";
 import { Check, Plus, X } from "lucide-react";
-import { DELTA_OPTIONS, DeltaOption, LANGUAGE_ACADEMIES, OUTSIDE_RULES, OUTSIDE_STEPS } from "@/data/mhhsData";
+import { COURSES, DELTA_OPTIONS, DeltaOption, LANGUAGE_ACADEMIES, OUTSIDE_RULES, OUTSIDE_STEPS } from "@/data/mhhsData";
 import type { OutsideState, Profile } from "@/lib/planner";
 
 type Set = (v: OutsideState | ((p: OutsideState) => OutsideState)) => void;
 
-export default function OutsidePanel({ outside, setOutside }: { profile: Profile; outside: OutsideState; setOutside: Set }) {
+export default function OutsidePanel({ outside, setOutside, from = 9 }: { /** first grade still to plan */ from?: number; profile: Profile; outside: OutsideState; setOutside: Set }) {
   const [extra, setExtra] = useState("");
+  const list = (kind: DeltaOption["kind"]) => DELTA_OPTIONS.filter((o) => o.kind === kind && (!o.replaces || Math.max(...COURSES[o.replaces[0]].grades) >= from));
   const on = (id: string) => outside.ids.includes(id);
 
   const toggle = (o: DeltaOption) => setOutside((p) => {
     if (p.ids.includes(o.id)) return { ...p, ids: p.ids.filter((x) => x !== o.id) };
     const rival = DELTA_OPTIONS.filter((x) => o.group && x.group === o.group && x.id !== o.id).map((x) => x.id); // one way per class
-    return { ...p, ids: [...p.ids.filter((x) => !rival.includes(x)), o.id] };
+    return { ...p, grades: o.electiveDept && (p.grades[o.id] ?? 11) < from ? { ...p.grades, [o.id]: from } : p.grades, ids: [...p.ids.filter((x) => !rival.includes(x)), o.id] };
   });
   const setGrade = (id: string, g: number) => setOutside((p) => ({ ...p, grades: { ...p.grades, [id]: g } }));
   const addExtra = () => { const t = extra.trim().slice(0, 50); if (t && outside.extras.length < 8) setOutside((p) => ({ ...p, extras: [...p.extras, t] })); setExtra(""); };
@@ -32,7 +33,7 @@ export default function OutsidePanel({ outside, setOutside }: { profile: Profile
       {o.electiveDept && on(o.id) && (
         <label className="mt-1.5 flex items-center gap-2 pl-8 text-[12.5px] text-slate2">Add it in grade
           <select value={outside.grades[o.id] ?? 11} onChange={(e) => setGrade(o.id, Number(e.target.value))} className="rounded-[6px] border border-line bg-white px-2 py-1 text-ink">
-            {[9, 10, 11, 12].map((g) => <option key={g} value={g}>{g}</option>)}
+            {[9, 10, 11, 12].filter((g) => g >= from).map((g) => <option key={g} value={g}>{g}</option>)}
           </select>
         </label>
       )}
@@ -50,14 +51,14 @@ export default function OutsidePanel({ outside, setOutside }: { profile: Profile
           <p className="text-[28px]" aria-hidden>🔁</p>
           <h3 className="display text-[24px] leading-tight text-navy">Swap a required class</h3>
           <p className="mt-1 text-[13px] text-slate2">Take it at Delta, skip it at MHHS. Frees a period.</p>
-          <ul className="mt-3 space-y-2">{DELTA_OPTIONS.filter((o) => o.kind === "articulated").map((o) => <Row key={o.id} o={o} />)}</ul>
+          <ul className="mt-3 space-y-2">{list("articulated").map((o) => <Row key={o.id} o={o} />)}</ul>
         </div>
 
         <div className="rounded-[12px] bg-[#EEF5FC] p-4">
           <p className="text-[28px]" aria-hidden>🏫</p>
           <h3 className="display text-[24px] leading-tight text-navy">Take it at MHHS</h3>
           <p className="mt-1 text-[13px] text-slate2">Dual enrollment: Delta classes taught on campus, new in 2026–27.</p>
-          <ul className="mt-3 space-y-2">{DELTA_OPTIONS.filter((o) => o.kind === "dual").map((o) => <Row key={o.id} o={o} />)}</ul>
+          <ul className="mt-3 space-y-2">{list("dual").map((o) => <Row key={o.id} o={o} />)}</ul>
         </div>
 
         <div className="rounded-[12px] bg-[#EEF5FC] p-4">

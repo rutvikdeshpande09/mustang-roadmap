@@ -3,8 +3,8 @@ import { useState } from "react";
 import { useModal } from "@/lib/useModal";
 import { createPortal } from "react-dom";
 import { Check, Copy, Link2, X } from "lucide-react";
-import { PATHWAYS } from "@/data/mhhsData";
-import { Plan, PlanKind, Profile, resolved, sumCredits } from "@/lib/planner";
+import { Plan, PlanKind, Profile } from "@/lib/planner";
+import { shareSnapshot } from "@/lib/history";
 import { bump } from "@/lib/usage";
 import { useStored } from "@/lib/useStored";
 
@@ -23,12 +23,7 @@ export default function ShareModal({ plans, overrides, profile, initial, onClose
 
   const create = async () => {
     setBusy(true); setErr("");
-    const plan = plans[which];
-    const snapshot = {
-      label: LABEL[which], pathway: PATHWAYS[plan.pathway].name,
-      math: profile.math === "m1" ? "Integrated Math 1" : profile.math === "m2" ? "Integrated Math 2" : "Integrated Math 3",
-      rows: resolved(plan, overrides).map(({ slot, course }) => ({ g: slot.grade, n: course.name, w: course.weight, c: sumCredits(course) })),
-    };
+    const snapshot = shareSnapshot(plans[which], overrides, profile, LABEL[which]);
     try {
       const r = await fetch("/api/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ snapshot }) });
       const j = await r.json();
@@ -52,7 +47,7 @@ export default function ShareModal({ plans, overrides, profile, initial, onClose
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="display text-[26px] text-navy">Share a read-only link</h2>
-            <p className="mt-1 text-[13px] text-slate2">Send a plan to a parent or counselor. They don&apos;t need an account. The link shows courses only: no name, email or student ID. It expires after 90 days, and you can turn it off any time.</p>
+            <p className="mt-1 text-[13px] text-slate2">Send a plan to a parent or counselor. They don&apos;t need an account. The link shows courses only: no name, email, student ID or class results. It expires after 90 days, and you can turn it off any time.</p>
           </div>
           <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line hover:border-ink"><X size={16} /></button>
         </div>

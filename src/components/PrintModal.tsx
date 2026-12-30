@@ -6,12 +6,14 @@ import { Copy, Printer, X } from "lucide-react";
 import Logo from "./Logo";
 import { CATS, Grade, PATHWAYS, SCHEDULE_RULES, catOf } from "@/data/mhhsData";
 import { bump } from "@/lib/usage";
-import { Plan, PlanKind, Profile, analyze, gradeStats, planAsText, resolved, sumCredits } from "@/lib/planner";
+import { History, fitOf, makeUps, mathStart, publicPlan, stillNeed, unfinishedYear } from "@/lib/history";
+import { verdict } from "./StillNeed";
+import { Plan, PlanKind, Profile, analyze, classLabel, gradeStats, planAsText, resolved, sumCredits } from "@/lib/planner";
 
 const GRADES: Grade[] = [9, 10, 11, 12];
 const LABEL: Record<PlanKind, string> = { basic: "Option A — Essentials / Standard A–G", balanced: "Option B — Balanced", rigor: "Option C — High-Rigor", mine: "My plan" };
 
-export default function PrintModal({ plans, overrides, profile, initial, onClose }: { plans: Record<PlanKind, Plan>; overrides: Record<string, string>; profile: Profile; initial: PlanKind; onClose: () => void }) {
+export default function PrintModal({ plans, bases, history, overrides, profile, initial, onClose }: { plans: Record<PlanKind, Plan>; bases: Record<PlanKind, Plan>; history: History | null; overrides: Record<string, string>; profile: Profile; initial: PlanKind; onClose: () => void }) {
   useModal(onClose);
   const [name, setName] = useState("");
   const [both, setBoth] = useState(true);
@@ -22,7 +24,7 @@ export default function PrintModal({ plans, overrides, profile, initial, onClose
   const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 
   const copy = async () => {
-    const text = kinds.map((k) => planAsText(plans[k], overrides, name)).join("\n---\n\n");
+    const text = kinds.map((k) => planAsText(publicPlan(plans[k], overrides), {}, name)).join("\n---\n\n");
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked */ }
   };
 
@@ -53,27 +55,34 @@ export default function PrintModal({ plans, overrides, profile, initial, onClose
               <span><b>Student:</b> {name || "______________________"}</span>
               <span><b>Date:</b> {today}</span>
               <span><b>Pathway:</b> {PATHWAYS[plans.balanced.pathway].name}</span>
-              <span><b>Math start:</b> {profile.math === "m1" ? "Integrated Math 1" : profile.math === "m2" ? "Integrated Math 2" : "Integrated Math 3"}</span>
+              {history ? <span><b>Grade now:</b> {history.grade}th</span> : mathStart(profile) && <span><b>Math start:</b> {mathStart(profile)}</span>}
             </div>
           </header>
 
           {kinds.map((k, idx) => {
             const a = analyze(plans[k], overrides);
             const rows = resolved(plans[k], overrides);
+            const need = history && stillNeed(history, profile, plans[k].pathway);
+            const says = history && need && verdict(fitOf(history, bases[k]), fitOf(history, plans[k], overrides), need.yearsLeft, history);
+            const ask = history ? makeUps(history, plans[k], overrides).filter((m) => m.how === "ask" || m.how === "retake") : [];
             return (
               <section key={k} className={idx > 0 ? "print-break mt-10" : "mt-6"}>
                 <h2 className="display text-[26px] text-navy">{LABEL[k]}</h2>
+                {need && says && <div className="mt-2 border-l-4 border-royal pl-3 text-[12px] leading-relaxed">
+                  <p><b>What I still need:</b> {need.creditsLeft} of {SCHEDULE_RULES.totalCredits} credits{need.nowCredits > 0 && " after this year"}. <b>{says.title}</b> {!says.ok && says.body} {unfinishedYear(history!)?.text}</p>
+                  {ask.length > 0 && <p><b>To make up:</b> {ask.map((m) => `${m.name} (${m.how === "retake" ? `${m.when}th grade` : "ask counselor"})`).join(", ")}</p>}
+                </div>}
                 <div className="mt-3 grid grid-cols-4 gap-3">
                   {GRADES.map((g) => {
                     const st = gradeStats(plans[k], overrides, g);
                     return (
                       <div key={g} className="border border-line p-2">
-                        <p className="border-b border-ink pb-1 font-mono text-[10px] uppercase tracking-[0.1em]">Grade {g} · {st.credits} cr · {st.weighted} H/AP</p>
+                        <p className="border-b border-ink pb-1 font-mono text-[10px] uppercase tracking-[0.1em]">Grade {g} · {st.credits} cr · {st.weighted} H/AP{history && g <= (plans[k].lockedThrough ?? 0) ? (g === history.grade ? " · now" : " · done") : ""}</p>
                         <ol className="mt-1.5 space-y-1">
                           {rows.filter((r) => r.slot.grade === g).map(({ slot, course }) => (
                             <li key={slot.id} className="border-l-4 pl-1.5 text-[11.5px] leading-snug" style={{ borderColor: CATS[catOf(slot.cat === "pathway", course.dept)].color, printColorAdjust: "exact" }}>
-                              {course.name}{course.weight !== "regular" && <b className="ml-1 font-mono text-[9px]">{course.weight === "ap" ? "AP" : "H"}</b>}
-                              <span className="ml-1 font-mono text-[9px] text-slate2">{sumCredits(course)}cr</span>
+                              {classLabel(slot, course)}{course.weight !== "regular" && <b className="ml-1 font-mono text-[9px]">{course.weight === "ap" ? "AP" : "H"}</b>}
+                              <span className="ml-1 font-mono text-[9px] text-slate2">{slot.result === "F" ? "not passed, 0" : slot.result === "hold" ? 0 : sumCredits(course)}cr{slot.result === "D" && ", D: no A–G"}</span>
                             </li>
                           ))}
                         </ol>
